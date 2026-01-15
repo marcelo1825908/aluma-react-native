@@ -36,13 +36,14 @@ export const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    // width: '80%',
     paddingHorizontal: heightToDP('3%'),
-    alignItems: 'stretch',
+    alignItems: 'center',
+    alignSelf: 'center',
     justifyContent: 'flex-start',
-    paddingTop: heightToDP('2%'),
+    paddingTop: heightToDP('5%'),
   },
   scrollContent: {
-    paddingTop: 0,
     paddingBottom: heightToDP('6%'),
   },
   logoContainer: {
@@ -55,16 +56,14 @@ export const styles = StyleSheet.create({
     width: responsiveUtils.relativeHeight(13.84),
   },
   textWrapper: {
-    width: '100%',
-    paddingHorizontal: heightToDP('1%'),
-    marginBottom: heightToDP('3%'),
+    width: '70%',
   },
   titleText: {
-    fontSize: responsiveUtils.relativeFontSize(17),
+    fontSize: responsiveUtils.relativeFontSize(19),
     color: colors.WHITE,
     fontFamily: Fonts.FigtreeSemi,
     textAlign: 'center',
-    marginBottom: heightToDP('2%'),
+    marginBottom: heightToDP('4.183%'),
   },
   statusCard: {
     width: '100%',
@@ -135,18 +134,11 @@ export const styles = StyleSheet.create({
     fontFamily: Fonts.FigtreeMedium,
     color: colors.WHITE,
     fontSize: responsiveUtils.relativeFontSize(12),
-    backgroundColor: colors.WHITE_80,
-    borderRadius: 15,
-    paddingVertical: heightToDP('0.6%'),
-    paddingHorizontal: heightToDP('1.2%'),
-  },
-  currentPlanNoteSelected: {
-    color: colors.BLACK_10,
   },
   buttonContainer: {
     width: '100%',
     paddingHorizontal: heightToDP('3%'),
-    marginTop: heightToDP('3%'),
+    marginTop: heightToDP('4%'),
     alignItems: 'center',
   },
   continueButton: {
@@ -182,7 +174,7 @@ export const styles = StyleSheet.create({
     paddingVertical: heightToDP('1.5%'),
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: heightToDP('0%'),
+    marginBottom: heightToDP('2%'),
   },
   restoreButtonText: {
     fontSize: responsiveUtils.relativeFontSize(14),

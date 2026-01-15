@@ -8,7 +8,6 @@ const routes = {
   SIGN_IN_EMAIL: 'SignInEmail',
   FORGOT_PASSWORD: 'ForgotPassword',
   SIGN_UP_PURPOSE: 'SignUpPurpose',
-  GUEST_PURPOSE: 'GuestPurpose',
   HOME: 'Home',
   FREQUENCIES: 'Frequencies',
   MOOD: 'Mood',

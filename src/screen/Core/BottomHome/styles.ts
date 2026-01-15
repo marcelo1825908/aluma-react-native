@@ -25,7 +25,9 @@ export const styles = StyleSheet.create({
     paddingVertical: widthToDP('4%'),
     paddingRight: widthToDP('7.5%'),
   },
-
+  volume:{
+    marginBottom: heightToDP('2%'),
+  },
 
   buttonView: {
     width: widthToDP('85%'),
@@ -48,10 +50,9 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   playButtonView: {
-    width: widthToDP('100%'),
+    width: widthToDP('85%'),
     marginTop: heightToDP('3%'),
     marginBottom: heightToDP('3%'),
-    
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignSelf: 'center',
@@ -89,28 +90,13 @@ export const styles = StyleSheet.create({
   },
 
   // Modal
-  modalContainer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    zIndex: 999,
-  },
-  modalOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
+  modalContainer: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)' },
+  modalOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   modalContentFullScreen: {
     flex: 1,
     marginTop: 0,
     position: 'relative',
     backgroundColor: 'transparent',
-    justifyContent: 'flex-end',
   },
 
   // Conteúdo principal
@@ -124,12 +110,6 @@ export const styles = StyleSheet.create({
   },
   videoCard: { width: 340, marginBottom: 12 },
   videoCardLast: { marginBottom: 0 },
-  videoSkeletonCard: { width: 340, marginBottom: 12 },
-  videoSkeletonFrame: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   videoFrame: {
     height: CARD_H,      // era 118, agora usa a constante
     borderRadius: 37,
@@ -185,84 +165,10 @@ export const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 
-  openingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  openingOverlayContent: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    alignItems: 'center',
-  },
-  openingOverlayText: {
-    color: '#FFFFFF',
-    marginTop: 8,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  videoCardLoading: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
   // ---------- Fallback texto ----------
   tipScroll: { maxHeight: 190, backgroundColor: 'rgba(0, 0, 0, 0.5)' },
   tipScrollContent: { padding: 12 },
   tipText: { color: '#FFF', fontSize: 14, lineHeight: 20, opacity: 0.9 },
-  skeletonBar: {
-    position: 'absolute',
-    height: 10,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-  },
-  skeletonLineShort: {
-    top: 36,
-    left: 32,
-    right: 180,
-  },
-  skeletonLineLong: {
-    top: 60,
-    left: 32,
-    right: 32,
-  },
-  stateContainer: {
-    width: '100%',
-    alignItems: 'center',
-    paddingHorizontal: 32,
-    paddingVertical: 16,
-  },
-  stateTitle: {
-    color: '#FFF',
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  stateSubtitle: {
-    color: '#FFF',
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 12,
-    opacity: 0.8,
-  },
-  stateButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 28,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.WHITE_50,
-  },
-  stateButtonText: {
-    color: colors.WHITE,
-    fontWeight: '600',
-  },
   // ---------- Player expandido (mantidos p/ compat, não usados com overlay) ----------
   videoExpandedContainer: { width: '100%', alignItems: 'center' },
   videoExpandedFrame: {

@@ -14,7 +14,7 @@ const initialState: FrequencyQueueState = {
   currentIndex: 0,
   isAllInOneMode: false,
   frequencyDuration: 0,
-  moodWheelItemCurrentIndex: -1,
+  moodWheelItemCurrentIndex: 0,
 };
 
 const frequencyQueueSlice = createSlice({
@@ -24,7 +24,7 @@ const frequencyQueueSlice = createSlice({
     setFrequencyQueue: (state, action: PayloadAction<FREQUENCY[]>) => {
       state.queue = action.payload;
       state.currentIndex = 0;
-      state.moodWheelItemCurrentIndex = -1;
+      state.moodWheelItemCurrentIndex = 0;
     },
     addToFrequencyQueue: (state, action: PayloadAction<FREQUENCY>) => {
       state.queue.push(action.payload);
@@ -38,7 +38,7 @@ const frequencyQueueSlice = createSlice({
     clearFrequencyQueue: (state) => {
       state.queue = [];
       state.currentIndex = 0;
-      state.moodWheelItemCurrentIndex = -1;
+      state.moodWheelItemCurrentIndex = 0;
     },
     popFrequencyQueue: (state) => {
       state.queue.shift();
@@ -48,23 +48,23 @@ const frequencyQueueSlice = createSlice({
     },
     setCurrentIndex: (state, action: PayloadAction<number>) => {
       state.currentIndex = action.payload;
-      state.moodWheelItemCurrentIndex = -1;
+      state.moodWheelItemCurrentIndex = 0;
     },
     setMoodWheelItemCurrentIndex: (state, action: PayloadAction<number>) => {
       state.moodWheelItemCurrentIndex = action.payload;
     },
     resetMoodWheelItemCurrentIndex: (state) => {
-      state.moodWheelItemCurrentIndex = -1;
+      state.moodWheelItemCurrentIndex = 0;
     },
     incrementCurrentIndex: (state) => {
       if (state.currentIndex < state.queue.length - 1) {
-      state.currentIndex += 1;
-      state.moodWheelItemCurrentIndex = -1;
+        state.currentIndex += 1;
+        state.moodWheelItemCurrentIndex = 0;
       }
     },
     resetCurrentIndex: (state) => {
       state.currentIndex = 0;
-      state.moodWheelItemCurrentIndex = -1;
+      state.moodWheelItemCurrentIndex = 0;
     },
     // New actions for All-in-One listening
     startAllInOneSession: (state, action: PayloadAction<{ frequencies: FREQUENCY[], durationPerFrequency: number }>) => {
@@ -72,7 +72,7 @@ const frequencyQueueSlice = createSlice({
       state.currentIndex = 0; // FIX: ensure new session always starts from first frequency
       state.isAllInOneMode = true;
       state.frequencyDuration = action.payload.durationPerFrequency;
-      state.moodWheelItemCurrentIndex = -1;
+      state.moodWheelItemCurrentIndex = 0;
     },
     stopAllInOneSession: (state) => {
       state.isAllInOneMode = false;
@@ -83,7 +83,7 @@ const frequencyQueueSlice = createSlice({
       state.frequencyDuration = 0;
       state.queue = [];
       state.currentIndex = 0;
-      state.moodWheelItemCurrentIndex = -1;
+      state.moodWheelItemCurrentIndex = 0;
     },
   },
 });

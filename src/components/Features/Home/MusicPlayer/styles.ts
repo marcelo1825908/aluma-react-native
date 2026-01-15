@@ -2,12 +2,10 @@
 import { StyleSheet } from 'react-native';
 import colors from '../../../../assets/colors';
 import { heightToDP, widthToDP } from 'react-native-responsive-screens';
-import Fonts from '../../../../assets/fonts';
-import responsiveUtils from '../../../../utils/responsiveUtils';
 
 export const styles = StyleSheet.create({
   footerRow: {
-    width: widthToDP('75.7%'),
+    width: widthToDP('85%'),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -17,23 +15,19 @@ export const styles = StyleSheet.create({
   },
   exerciseInfo: {
     flex: 1,
-    width: widthToDP(56.05),
-    height: heightToDP(3.86),
   },
   exerciseTitle: {
     color: colors.WHITE,
     fontWeight: '600',
-    fontFamily: Fonts.FigtreeLight,
-    fontSize: responsiveUtils.relativeFontSize(21),
+    fontSize: 21,
     letterSpacing:0.5,
   },
   exerciseMeta: {
     color: colors.WHITE,
-    fontSize: responsiveUtils.relativeFontSize(21),
+    fontSize: 21,
     marginTop: 2,
     fontWeight: '600',
      letterSpacing:0.5,
-     fontFamily: Fonts.FigtreeLight,
   },
   timerButton: {
     height: heightToDP(4.2),

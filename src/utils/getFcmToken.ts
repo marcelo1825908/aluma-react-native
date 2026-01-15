@@ -1,16 +1,10 @@
-import {getApp} from '@react-native-firebase/app';
-import {
-  AuthorizationStatus,
-  getMessaging,
-  getToken,
-  requestPermission,
-} from '@react-native-firebase/messaging';
-import {PermissionsAndroid, Platform} from 'react-native';
+import { getMessaging, getToken, requestPermission } from '@react-native-firebase/messaging';
+import { getApp } from '@react-native-firebase/app';
+import { PermissionsAndroid, Platform } from 'react-native';
 
 export const getFcmToken = async () => {
-  const messaging = getMessaging(getApp());
-
   try {
+    // Request notification permission on Android (API 33+)
     if (Platform.OS === 'android' && Platform.Version >= 33) {
       const granted = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
@@ -20,18 +14,16 @@ export const getFcmToken = async () => {
         console.log('Notification permission denied');
         return 'dummyToken';
       }
-    } else if (Platform.OS === 'ios') {
-      const authStatus = await requestPermission(messaging);
-      const enabled =
-        authStatus === AuthorizationStatus.AUTHORIZED ||
-        authStatus === AuthorizationStatus.PROVISIONAL;
-      if (!enabled) {
-        console.log('iOS notification permission denied');
-        return 'dummyToken';
-      }
     }
 
-    const fcmToken = await getToken(messaging);
+    const messagingInstance = getMessaging(getApp());
+
+    // Request permission only on iOS
+    if (Platform.OS === 'ios') {
+      await requestPermission(messagingInstance);
+    }
+
+    const fcmToken = await getToken(messagingInstance);
 
     return fcmToken || 'dummyToken';
   } catch (error) {

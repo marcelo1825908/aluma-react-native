@@ -132,17 +132,4 @@ export const styles = StyleSheet.create({
     fontFamily: Fonts.FigtreeMedium,
     textAlign: 'center',
   },
-  retryButton: {
-    marginTop: heightToDP('1.5%'),
-    paddingHorizontal: widthToDP('6%'),
-    paddingVertical: heightToDP('1%'),
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.WHITE,
-  },
-  retryText: {
-    color: colors.WHITE,
-    fontSize: responsiveUtils.relativeFontSize(14),
-    fontFamily: Fonts.FigtreeSemi,
-  },
 });

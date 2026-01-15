@@ -11,7 +11,4 @@ export const styles = StyleSheet.create({
     flex: 1,
     marginTop: 0,
   },
-  scrollContent: {
-    paddingBottom: 0,
-  },
 });

@@ -17,7 +17,7 @@ const InviteFriends: React.FC = () => {
     try {
       const result = await Share.share({
         message:
-          'Join me on this amazing app for healing frequencies and Breathwork! Download it now:',
+          'Join me on this amazing app for healing frequencies and breath work! Download it now:',
         url: webURL,
         title: 'Join me on this healing journey',
       });

@@ -12,8 +12,8 @@ export const styles = StyleSheet.create({
   option: {
     borderWidth: 3,
     borderColor: colors.WHITE,
-    paddingLeft: widthToDP('5%'),
-    paddingRight: widthToDP('4%'),
+    paddingLeft: 30,
+    paddingRight: 15,
     // marginVertical: 14,
     alignItems: 'center',
     flexDirection: 'row',
@@ -28,9 +28,9 @@ export const styles = StyleSheet.create({
   },
   text: {
     color: colors.WHITE,
-    fontSize: responsiveUtils.relativeFontSize(21),
-    lineHeight: responsiveUtils.relativeFontSize(21),
-    letterSpacing: responsiveUtils.relativeFontSize(21) * -0.03,
+    fontSize: responsiveUtils.relativeFontSize(22),
+    lineHeight: responsiveUtils.relativeFontSize(22),
+    letterSpacing: responsiveUtils.relativeFontSize(22) * -0.03,
     fontFamily: Fonts.FigtreeMedium,
   },
   selectedText: {

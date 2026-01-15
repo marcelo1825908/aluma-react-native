@@ -6,9 +6,9 @@ import responsiveUtils from '../../../utils/responsiveUtils';
 
 export const styles = StyleSheet.create({
     planCard: {
-    //flex: 1,
-     width: widthToDP('44%'),
-    height: heightToDP('22%'),
+    // remova o flex: 1
+    width: 184,
+    height: 212,
     paddingRight: widthToDP(3),
     paddingLeft: widthToDP(3.5),
     paddingTop: widthToDP(6),
@@ -24,31 +24,17 @@ export const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   planTitle: {
-    fontFamily: Fonts.FigtreeLight,         // Figtree Light
-    fontSize: responsiveUtils.relativeFontSize(21),
-    lineHeight: responsiveUtils.relativeFontSize(21), // 100%
-    letterSpacing: -0.63,                   // -3% de 21
-    textAlign: 'center',
-    // Figma é bem "leve", então tira o 600
-     fontWeight: '600', // opcional, só se o fontFamily não cuidar do weight
-    marginBottom: 2,                        // pequeno espaço antes do preço/texto
-  },
-  planPrice: {
-    fontFamily: Fonts.FigtreeLight,
+    fontFamily: Fonts.FigtreeSemi,
     fontSize: responsiveUtils.relativeFontSize(21),
     textAlign: 'center',
-    marginBottom: widthToDP(7),
     fontWeight: '600',
   },
-  planPriceWithSecondary: {
-    marginBottom: widthToDP(1),
-  },
-  planPriceSecondary: {
-    fontFamily: Fonts.FigtreeLight,
-    fontSize: responsiveUtils.relativeFontSize(16),
+  planPrice: {
+    fontFamily: Fonts.FigtreeSemi, // Changed from Light to Semi for prominence
+    fontSize: responsiveUtils.relativeFontSize(28), // Increased from 21 to 28 for prominence
     textAlign: 'center',
-    marginBottom: widthToDP(3),
-    fontWeight: '300',
+    marginBottom: widthToDP(3), // Reduced margin to bring price closer to trial info
+    fontWeight: '700', // Increased from 300 to 700 (bold) for maximum prominence
   },
   selectedText: {
     color: colors.BLACK_10,
@@ -63,17 +49,21 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   featureRow: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: widthToDP(2),
+    flexDirection: 'row',
+    alignItems: 'flex-start',
   },
-    featureText: {
+  bullet: {
+    width: 2,
+    height: 2,
+    borderRadius: 2,
+    marginTop: 6,
+    marginRight: 6,
+  },
+  featureText: {
     fontFamily: Fonts.FigtreeLight,
-    fontSize: responsiveUtils.relativeFontSize(14),
-    lineHeight: responsiveUtils.relativeFontSize(14.76), // 123%
-    letterSpacing: -0.36,         // -3% de 12
-    textAlign: 'center',
+    fontSize: responsiveUtils.relativeFontSize(12), // Reduced from 14 to 12 to be subordinate
+    flex: 1,
+    opacity: 0.85, // Added opacity to make it less prominent
   },
   selectedFeatureText: {
     color: colors.BLACK_10,
@@ -94,8 +84,9 @@ export const styles = StyleSheet.create({
     marginBottom: responsiveUtils.relativeHeight(3),
   },
   globalFeatures: {
+    flex: 1,
     width: '100%',
-    marginBottom: responsiveUtils.relativeHeight(2),
+    marginBottom: responsiveUtils.relativeHeight(3),
   },
   globalFeatureRow: {
     flexDirection: 'row',
@@ -105,12 +96,10 @@ export const styles = StyleSheet.create({
   },
   globalFeatureText: {
     fontFamily: Fonts.FigtreeLight,
-    fontSize: responsiveUtils.relativeFontSize(19),
+    fontSize: responsiveUtils.relativeFontSize(21),
     color: colors.WHITE,
-    lineHeight: responsiveUtils.relativeFontSize(32.11),
-    letterSpacing: 0.19,
+    lineHeight: heightToDP('2.538%'),
     textAlign: 'center',
-    fontWeight: '300',
   },
   subscribeButton: {
     backgroundColor: colors.WHITE,
@@ -122,25 +111,8 @@ export const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   subscribeButtonText: {
-  color: '#123C54',
-  fontFamily: Fonts.FigtreeMedium,                       // Figtree Medium
-  fontSize: responsiveUtils.relativeFontSize(21),        // 21px
-  lineHeight: responsiveUtils.relativeFontSize(21),      // 100%
-  letterSpacing: -0.63,                                  // -3% de 21
-  textAlign: 'center',                                   // igual Figma
-  // opcional: se o Medium já vem do fontFamily, pode nem precisar disso
-  // fontWeight: '500',
-},
-  trialNote: {
-    fontFamily: Fonts.FigtreeLight,
-    fontSize: responsiveUtils.relativeFontSize(16),
-    lineHeight: responsiveUtils.relativeFontSize(20),
-    color: colors.WHITE,
-    textAlign: 'center',
-    opacity: 0.8,
-    marginTop: widthToDP(3),
-    fontWeight: '300',
-    width: widthToDP('80%'),
-    alignSelf: 'center',
+    color: '#123C54',
+    fontFamily: Fonts.FigtreeMedium,
+    fontSize: responsiveUtils.relativeFontSize(21),
   },
 });

@@ -1,5 +1,4 @@
 import { RouteProp } from '@react-navigation/native';
-import { MOOD } from '../redux/slice/moodSlice';
 
 export type WeatherResponse = {
   coord: {
@@ -59,10 +58,6 @@ export type RootStackParamList = {
     city: string;
     weatherData: WeatherResponse;
   };
-  Mood: {
-    data: MOOD;
-  };
-  GuestPurpose: undefined;
 };
 
 export type WeatherScreenRouteProp = RouteProp<

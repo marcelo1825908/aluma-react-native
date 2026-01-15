@@ -15,20 +15,6 @@ export const styles = StyleSheet.create({
     zIndex: 2,
     marginTop: Platform.OS === 'android' ? '7%' : '2%',
   },
-   backButton1: {
-    alignSelf: 'center',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2,
-    marginTop: heightToDP('4%'),
-  },
-  backToLoginText: {
-    marginTop: 4,
-    color: colors.WHITE,
-    fontSize: responsiveUtils.relativeFontSize(21),
-    fontFamily: Fonts.FigtreeMedium,
-    textAlign: 'center',
-  },
   subContainer: {
     flex: 1,
     justifyContent: 'space-between',

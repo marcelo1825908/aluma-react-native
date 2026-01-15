@@ -1,4 +1,5 @@
 import {useEffect, useMemo, useCallback, useRef, useState} from 'react';
+import {AppState} from 'react-native';
 import Sound from 'react-native-sound';
 import {useDispatch} from 'react-redux';
 import useCountdown from '../CountdownHook';
@@ -16,14 +17,6 @@ import {
 import {useSleepCountdown} from '../SleepCountdown/SleepCountdownHook.ts';
 import {useGlobalMusicTimer} from './useGlobalMusicTimer.ts';
 import {audioController} from '../../services/audio/AudioController';
-import {
-  createPlayerId,
-  logAudioEvent,
-  markPlaybackStart,
-  trackPlayerCreation,
-  trackPlayerDestruction,
-} from '../../services/audio/devAudioLogger';
-import {requireOnline} from '../../services/network/networkState';
 
 export interface UseBaseAudioPlayerResult {
   currentFrequency: FREQUENCY | undefined;
@@ -42,11 +35,7 @@ export interface UseBaseAudioPlayerResult {
   resume: () => void;
 }
 
-export function useBaseAudioPlayer({
-  routeName = 'unknown',
-}: {
-  routeName?: string;
-} = {}): UseBaseAudioPlayerResult {
+export function useBaseAudioPlayer(): UseBaseAudioPlayerResult {
   // Recomendado ligar uma vez no bootstrap, manter aqui é seguro:
   Sound.setCategory('Playback', true);
 
@@ -64,6 +53,7 @@ export function useBaseAudioPlayer({
   const frequencyDuration = useAppSelector(
     state => state.frequencyQueue.frequencyDuration,
   );
+  const nightMode = useAppSelector(state => state.nightMode);
 
   // Timer hook
   const {timeLeft, isRunning, restart, pause, resume, stop} = useCountdown();
@@ -81,11 +71,6 @@ export function useBaseAudioPlayer({
   const screenLoadedRef = useRef(false);
   const sleepTimerWasRunningRef = useRef(false);
   const pauseHandlerRef = useRef<() => void>(() => {});
-  const initialAutoPlayTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const allInOneSessionActiveRef = useRef(false);
-  const playerInstanceIdRef = useRef<string | null>(null);
-  const isLoadingRef = useRef(false);
-  const playRequestIdRef = useRef(0);
 
   // ✅ Flag para impedir auto-resume após pausa manual
   const userPausedRef = useRef(false);
@@ -96,154 +81,17 @@ export function useBaseAudioPlayer({
   const [duration, setDuration] = useState(0);
 
   const currentFrequency = queue[currentIndex];
+  const nightModeFrequency = nightMode?.frequency[0];
+
   const currentAudioUrl = useMemo(() => {
+    if (nightMode?.isNightMode) {
+      return nightModeFrequency?.default_audio_file || null;
+    }
     return currentFrequency?.default_audio_file || null;
-  }, [currentFrequency]);
+
+  }, [currentFrequency, nightModeFrequency, nightMode?.isNightMode]);
 
   const shouldLoop = !isAllInOneMode && queue.length <= 1;
-
-  const getAudioContext = () => ({
-    route: routeName,
-    moodId: currentFrequency?.mood_id,
-    trackId: currentFrequency?._id,
-    trackUrl: currentAudioUrl ?? undefined,
-    playerId: playerInstanceIdRef.current ?? undefined,
-  });
-
-  const logContextAction = (
-    action: string,
-    payload?: Record<string, unknown>,
-    callsite?: string,
-  ) => {
-    const context = getAudioContext();
-    logAudioEvent({
-      action,
-      payload,
-      callsite,
-      route: context.route,
-      moodId: context.moodId,
-      trackId: context.trackId,
-      trackUrl: context.trackUrl,
-      playerId: context.playerId,
-    });
-  };
-
-  const releaseCurrentPlayer = (details?: Record<string, unknown>) => {
-    const currentPlayerId = playerInstanceIdRef.current;
-    if (currentPlayerId) {
-      trackPlayerDestruction(currentPlayerId, routeName, details);
-      playerInstanceIdRef.current = null;
-    }
-  };
-
-  const clearInitialAutoPlayTimeout = () => {
-    if (initialAutoPlayTimeoutRef.current) {
-      clearTimeout(initialAutoPlayTimeoutRef.current);
-      initialAutoPlayTimeoutRef.current = null;
-    }
-  };
-
-  const stopCurrentSound = (reason: string) => {
-    logContextAction(
-      'stopCurrentSound',
-      {reason},
-      'useBaseAudioPlayer.stopCurrentSound',
-    );
-
-    if (soundRef.current) {
-      soundRef.current.stop(() => {
-        soundRef.current?.release();
-        soundRef.current = null;
-        releaseCurrentPlayer({reason});
-      });
-      isPlayingRef.current = false;
-      setIsPlaying(false);
-      stopPositionTracking();
-    } else {
-      releaseCurrentPlayer({reason});
-    }
-
-    isLoadingRef.current = false;
-  };
-
-  const createSoundFromUrl = (
-    url: string,
-    callsite: string,
-    onReady: (
-      sound: Sound,
-      playerId: string,
-      requestId: number,
-    ) => void,
-  ) => {
-    const requestId = ++playRequestIdRef.current;
-    const attemptPlayerId = createPlayerId();
-    logContextAction(
-      'creatingSoundInstance',
-      {requestId},
-      callsite,
-    );
-    stopCurrentSound('preparingNewSound');
-    isLoadingRef.current = true;
-
-    if (
-      !requireOnline({
-        actionName: 'streaming',
-        showMessage: false,
-      })
-    ) {
-      isLoadingRef.current = false;
-      return;
-    }
-
-    const sound = new Sound(url, undefined, error => {
-      isLoadingRef.current = false;
-
-      if (requestId !== playRequestIdRef.current) {
-        logContextAction(
-          'soundLoadStale',
-          {
-            requestId,
-            currentRequestId: playRequestIdRef.current,
-          },
-          callsite,
-        );
-        sound.release();
-        return;
-      }
-
-      if (error) {
-        logContextAction(
-          'soundLoadError',
-          {
-            error: (error as Error)?.message ?? 'unknown',
-            playerId: attemptPlayerId,
-            requestId,
-          },
-          callsite,
-        );
-        console.log('Failed to load the sound', error);
-        sound.release();
-        return;
-      }
-
-      onReady(
-        sound,
-        attemptPlayerId,
-        requestId,
-      );
-    });
-  };
-
-  // Desbloqueia autoplay quando um novo all-in-one é iniciado (sem afetar pausa manual fora dele)
-  useEffect(() => {
-    if (isAllInOneMode && !allInOneSessionActiveRef.current) {
-      userPausedRef.current = false;
-      autoPlayTriggeredRef.current = false;
-      allInOneSessionActiveRef.current = true;
-    } else if (!isAllInOneMode) {
-      allInOneSessionActiveRef.current = false;
-    }
-  }, [isAllInOneMode]);
 
   // Position tracking
   const startPositionTracking = useCallback(() => {
@@ -280,20 +128,23 @@ export function useBaseAudioPlayer({
   // Cleanup when audio URL disappears
   useEffect(() => {
     const handleFrequencyCleanup = async () => {
-      if (!currentAudioUrl && soundRef.current) {
-        stopCurrentSound('frequencyCleanup');
-        logContextAction(
-          'frequencyCleanup',
-          {reason: 'audioUrlRemoved'},
-          'useBaseAudioPlayer.handleFrequencyCleanup',
-        );
-        positionRef.current = 0;
-        durationRef.current = 0;
-        setPosition(0);
-        setDuration(0);
-        isInitializedRef.current = false;
-        autoPlayTriggeredRef.current = false;
-        screenLoadedRef.current = false;
+      if (!currentAudioUrl) {
+        if (soundRef.current) {
+          soundRef.current.stop(() => {
+            soundRef.current?.release();
+            soundRef.current = null;
+          });
+          isPlayingRef.current = false;
+          setIsPlaying(false);
+          positionRef.current = 0;
+          durationRef.current = 0;
+          setPosition(0);
+          setDuration(0);
+          stopPositionTracking();
+          isInitializedRef.current = false;
+          autoPlayTriggeredRef.current = false;
+          screenLoadedRef.current = false;
+        }
       }
     };
 
@@ -303,81 +154,50 @@ export function useBaseAudioPlayer({
   // Setup audio when audio URL changes
   useEffect(() => {
     const setupAudio = async () => {
-      logContextAction(
-        'setupAudioTriggered',
-        {queueLength: queue.length},
-        'useBaseAudioPlayer.setupAudio',
-      );
-
       if (!currentAudioUrl) {
-        logContextAction(
-          'setupAudioSkipped',
-          {reason: 'noAudioUrl'},
-          'useBaseAudioPlayer.setupAudio',
-        );
         console.log('No audio URL, skipping setup');
         setIsPlaying(false);
         return;
       }
 
-      autoPlayTriggeredRef.current = false;
-      logContextAction(
-        'setupAudioReset',
-        undefined,
-        'useBaseAudioPlayer.setupAudio',
-      );
+      try {
+        autoPlayTriggeredRef.current = false;
 
-      createSoundFromUrl(
-        currentAudioUrl,
-        'useBaseAudioPlayer.setupAudio',
-        (sound, attemptPlayerId) => {
+        // Stop and release existing sound
+        if (soundRef.current) {
+          soundRef.current.stop(() => {
+            soundRef.current?.release();
+            soundRef.current = null;
+          });
+          isPlayingRef.current = false;
+          setIsPlaying(false);
+          stopPositionTracking();
+        }
+
+        // Create new sound
+        const sound = new Sound(currentAudioUrl, undefined, error => {
+          if (error) {
+            console.log('Failed to load the sound', error);
+            return;
+          }
+
           soundRef.current = sound;
           const dur = sound.getDuration() * 1000; // ms
           durationRef.current = dur;
           setDuration(dur);
+
+          // 🔊 Volume da instância = 1; volume real é do SISTEMA
           sound.setVolume(1);
           sound.setNumberOfLoops(-1); // Infinite loop
           isInitializedRef.current = true;
-          playerInstanceIdRef.current = attemptPlayerId;
 
-          trackPlayerCreation({
-            playerId: attemptPlayerId,
-            route: routeName,
-            moodId: currentFrequency?.mood_id,
-            trackId: currentFrequency?._id,
-            trackUrl: currentAudioUrl ?? undefined,
-          });
-
-          logContextAction(
-            'soundReady',
-            {duration: dur},
-            'useBaseAudioPlayer.setupAudio',
-          );
-
+          // Auto-play somente se o usuário não pausou manualmente
           if (!autoPlayTriggeredRef.current && !userPausedRef.current) {
             autoPlayTriggeredRef.current = true;
             isPlayingRef.current = true;
             setIsPlaying(true);
-            logContextAction(
-              'autoPlayStarting',
-              {queueIndex: currentIndex},
-              'useBaseAudioPlayer.setupAudio.autoPlay',
-            );
-            markPlaybackStart({
-              route: routeName,
-              playerId: attemptPlayerId,
-              moodId: currentFrequency?.mood_id,
-              trackId: currentFrequency?._id,
-              trackUrl: currentAudioUrl ?? undefined,
-              callsite: 'useBaseAudioPlayer.setupAudio.autoPlay',
-            });
             sound.play(success => {
               if (!success) {
-                logContextAction(
-                  'autoPlayFailed',
-                  undefined,
-                  'useBaseAudioPlayer.setupAudio.autoPlay',
-                );
                 console.log('Playback failed');
                 isPlayingRef.current = false;
                 setIsPlaying(false);
@@ -387,194 +207,100 @@ export function useBaseAudioPlayer({
             onPlayStart();
             startPositionTracking();
           }
-        },
-      );
+        });
+      } catch (error) {
+        console.log('Sound setup error:', error);
+      }
     };
 
     setupAudio();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentAudioUrl, startPositionTracking, stopPositionTracking]);
+  }, [
+    currentAudioUrl,
+    nightMode?.isNightMode,
+    startPositionTracking,
+    stopPositionTracking,
+  ]);
 
   // Auto-play quando a tela carrega (respeitando pause manual)
   useEffect(() => {
-    if (!currentAudioUrl || screenLoadedRef.current || userPausedRef.current) {
-      return;
-    }
+    const handleInitialAutoPlay = () => {
+      if (currentAudioUrl && !screenLoadedRef.current && !userPausedRef.current) {
+        screenLoadedRef.current = true;
 
-    screenLoadedRef.current = true;
-    const scheduledUrl = currentAudioUrl;
-    logContextAction(
-      'initialAutoPlayScheduled',
-      {scheduledUrl},
-      'useBaseAudioPlayer.initialAutoPlay',
-    );
-
-    if (initialAutoPlayTimeoutRef.current) {
-      clearTimeout(initialAutoPlayTimeoutRef.current);
-    }
-
-    initialAutoPlayTimeoutRef.current = setTimeout(() => {
-      if (
-        scheduledUrl !== currentAudioUrl || // fila mudou
-        !soundRef.current ||
-        !isInitializedRef.current ||
-        isPlayingRef.current ||
-        userPausedRef.current
-      ) {
-        const guardReason =
-          scheduledUrl !== currentAudioUrl
-            ? 'urlChanged'
-            : !soundRef.current
-              ? 'soundMissing'
-              : !isInitializedRef.current
-                ? 'notInitialized'
-                : isPlayingRef.current
-                  ? 'alreadyPlaying'
-                  : 'userPaused';
-        logContextAction(
-          'initialAutoPlayGuarded',
-          {reason: guardReason},
-          'useBaseAudioPlayer.initialAutoPlay',
-        );
-        return;
-      }
-
-      isPlayingRef.current = true;
-      setIsPlaying(true);
-      logContextAction(
-        'initialAutoPlayStarting',
-        undefined,
-        'useBaseAudioPlayer.initialAutoPlay',
-      );
-      markPlaybackStart({
-        route: routeName,
-        playerId: playerInstanceIdRef.current ?? undefined,
-        moodId: currentFrequency?.mood_id,
-        trackId: currentFrequency?._id,
-        trackUrl: currentAudioUrl ?? undefined,
-        callsite: 'useBaseAudioPlayer.initialAutoPlay',
-      });
-      soundRef.current.play(success => {
-        if (!success) {
-          console.log('Initial auto-play failed');
-          isPlayingRef.current = false;
-          setIsPlaying(false);
-        }
-      });
-      startPositionTracking();
-    }, 500);
-
-    return () => {
-      if (initialAutoPlayTimeoutRef.current) {
-        clearTimeout(initialAutoPlayTimeoutRef.current);
-        initialAutoPlayTimeoutRef.current = null;
+        setTimeout(() => {
+          if (
+            soundRef.current &&
+            isInitializedRef.current &&
+            !isPlayingRef.current
+          ) {
+            isPlayingRef.current = true;
+            setIsPlaying(true);
+            soundRef.current.play(success => {
+              if (!success) {
+                console.log('Initial auto-play failed');
+                isPlayingRef.current = false;
+                setIsPlaying(false);
+              }
+            });
+            startPositionTracking();
+          }
+        }, 500);
       }
     };
+
+    handleInitialAutoPlay();
   }, [currentAudioUrl, startPositionTracking]);
 
   // Controls
   const play = async () => {
     try {
-      logContextAction('playRequested', undefined, 'useBaseAudioPlayer.play');
+      // usuário explicitamente quer tocar novamente
       userPausedRef.current = false;
-      clearInitialAutoPlayTimeout();
-
-      if (
-        !requireOnline({
-          actionName: 'reprodução',
-          showMessage: true,
-        })
-      ) {
-        return;
-      }
-
-      if (isLoadingRef.current) {
-        logContextAction(
-          'playIgnoredWhileLoading',
-          undefined,
-          'useBaseAudioPlayer.play',
-        );
-        return;
+      
+      // Resume timer if it was paused (has time left but not running)
+      if (!isRunning && timeLeft > 0) {
+        resume();
       }
 
       if (!soundRef.current) {
-        logContextAction('playNoSoundInstance', undefined, 'useBaseAudioPlayer.play');
-        setIsPlaying(false);
-
         if (currentAudioUrl) {
-          createSoundFromUrl(
-            currentAudioUrl,
-            'useBaseAudioPlayer.play',
-            (sound, attemptPlayerId) => {
-              soundRef.current = sound;
-              const dur = sound.getDuration() * 1000;
-              durationRef.current = dur;
-              setDuration(dur);
-              sound.setVolume(1);
-              sound.setNumberOfLoops(-1);
-              playerInstanceIdRef.current = attemptPlayerId;
+          setIsPlaying(false);
+          const sound = new Sound(currentAudioUrl, undefined, error => {
+            if (error) {
+              console.log('Failed to load the sound', error);
+              return;
+            }
 
-              trackPlayerCreation({
-                playerId: attemptPlayerId,
-                route: routeName,
-                moodId: currentFrequency?.mood_id,
-                trackId: currentFrequency?._id,
-                trackUrl: currentAudioUrl ?? undefined,
-              });
+            soundRef.current = sound;
+            const dur = sound.getDuration() * 1000;
+            durationRef.current = dur;
+            setDuration(dur);
 
-              logContextAction(
-                'playSoundReady',
-                {duration: dur},
-                'useBaseAudioPlayer.play',
-              );
+            // 🔊 instância sempre em 1 (volume real é o do dispositivo)
+            sound.setVolume(1);
+            sound.setNumberOfLoops(-1);
 
-              isPlayingRef.current = true;
-              setIsPlaying(true);
-              markPlaybackStart({
-                route: routeName,
-                playerId: attemptPlayerId,
-                moodId: currentFrequency?.mood_id,
-                trackId: currentFrequency?._id,
-                trackUrl: currentAudioUrl ?? undefined,
-                callsite: 'useBaseAudioPlayer.play',
-              });
-              sound.play(success => {
-                if (!success) {
-                  logContextAction(
-                    'playSoundFailed',
-                    undefined,
-                    'useBaseAudioPlayer.play',
-                  );
-                  console.log('Playback failed');
-                  isPlayingRef.current = false;
-                  setIsPlaying(false);
-                }
-              });
+            isPlayingRef.current = true;
+            setIsPlaying(true);
+            sound.play(success => {
+              if (!success) {
+                console.log('Playback failed');
+                isPlayingRef.current = false;
+                setIsPlaying(false);
+              }
+            });
 
-              onPlayStart();
-              startPositionTracking();
-            },
-          );
+            onPlayStart();
+            startPositionTracking();
+          });
         }
         return;
       }
 
       if (!isPlayingRef.current) {
-        logContextAction(
-          'playExistingSound',
-          {reason: 'wasPaused'},
-          'useBaseAudioPlayer.play',
-        );
         isPlayingRef.current = true;
         setIsPlaying(true);
-        markPlaybackStart({
-          route: routeName,
-          playerId: playerInstanceIdRef.current ?? undefined,
-          moodId: currentFrequency?.mood_id,
-          trackId: currentFrequency?._id,
-          trackUrl: currentAudioUrl ?? undefined,
-          callsite: 'useBaseAudioPlayer.play',
-        });
         soundRef.current.play(success => {
           if (!success) {
             console.log('Play failed');
@@ -587,81 +313,53 @@ export function useBaseAudioPlayer({
         startPositionTracking();
       }
     } catch (error) {
-      logContextAction(
-        'playError',
-        {error: (error as Error)?.message ?? 'unknown'},
-        'useBaseAudioPlayer.play',
-      );
       console.log('Play error:', error);
     }
   };
 
   const pauseMusic = async () => {
     try {
-      logContextAction(
-        'pauseRequested',
-        undefined,
-        'useBaseAudioPlayer.pauseMusic',
-      );
+      // marca pausa do usuário para bloquear auto-resume
       userPausedRef.current = true;
+      
+      // Pause the timer to prevent auto-resume
+      pause();
 
       if (soundRef.current && isPlayingRef.current) {
         soundRef.current.pause();
         isPlayingRef.current = false;
         setIsPlaying(false);
         stopPositionTracking();
-        logContextAction(
-          'pauseExecuted',
-          undefined,
-          'useBaseAudioPlayer.pauseMusic',
-        );
       } else {
+        // ensure UI stays in-sync
         isPlayingRef.current = false;
         setIsPlaying(false);
-        logContextAction(
-          'pauseSkipped',
-          {reason: 'alreadyPaused'},
-          'useBaseAudioPlayer.pauseMusic',
-        );
       }
       onPlayStop();
     } catch (error) {
-      logContextAction(
-        'pauseError',
-        {error: (error as Error)?.message ?? 'unknown'},
-        'useBaseAudioPlayer.pauseMusic',
-      );
       console.log('Pause error:', error);
     }
   };
 
   pauseHandlerRef.current = () => {
+    // Pause both audio and timer to prevent auto-resume
+    pause(); // Pause the countdown timer
     void pauseMusic();
   };
 
   const goToNextFrequency = useCallback(async () => {
-    logContextAction(
-      'goToNextFrequency',
-      {
-        currentIndex,
-        queueLength: queue.length,
-      },
-      'useBaseAudioPlayer.goToNextFrequency',
-    );
-    logContextAction(
-      'goToNextFrequencyStoppingCurrent',
-      undefined,
-      'useBaseAudioPlayer.goToNextFrequency',
-    );
-    stopCurrentSound('goToNextFrequency');
+    if (soundRef.current) {
+      soundRef.current.stop(() => {
+        soundRef.current?.release();
+        soundRef.current = null;
+      });
+      isPlayingRef.current = false;
+      setIsPlaying(false);
+      stopPositionTracking();
+    }
     stop();
 
     if (currentIndex + 1 < queue.length) {
-      logContextAction(
-        'goToNextFrequencyAdvance',
-        {nextIndex: currentIndex + 1},
-        'useBaseAudioPlayer.goToNextFrequency',
-      );
       dispatch(setCurrentIndex(currentIndex + 1));
       if (isAllInOneMode && frequencyDuration > 0) {
         startBackgroundTimer(frequencyDuration, () => {
@@ -670,11 +368,6 @@ export function useBaseAudioPlayer({
       }
     } else {
       // Last frequency case
-      logContextAction(
-        'goToNextFrequencyLast',
-        {isAllInOneMode},
-        'useBaseAudioPlayer.goToNextFrequency',
-      );
       if (isAllInOneMode) {
         const lastFrequency = queue[queue.length - 1];
         stopBackgroundTimer();
@@ -682,21 +375,16 @@ export function useBaseAudioPlayer({
         if (lastFrequency) {
           dispatch(completeAllInOneSession());
 
-        dispatch(setFrequencyQueue([lastFrequency]));
-        dispatch(setCurrentIndex(0));
+          dispatch(setFrequencyQueue([lastFrequency]));
+          dispatch(setCurrentIndex(0));
 
-        setTimeout(() => {
-          logContextAction(
-            'goToNextFrequencyRestartingSession',
-            undefined,
-            'useBaseAudioPlayer.goToNextFrequency',
-          );
-          // ao iniciar de novo explicitamente, limpamos a flag de pausa
-          userPausedRef.current = false;
-          play();
-        }, 150);
+          setTimeout(() => {
+            // ao iniciar de novo explicitamente, limpamos a flag de pausa
+            userPausedRef.current = false;
+            play();
+          }, 150);
+        }
       }
-    }
     }
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -714,27 +402,9 @@ export function useBaseAudioPlayer({
   // Handle timer end
   useEffect(() => {
     if (timeLeft === 0 && !isRunning) {
-      logContextAction(
-        'timerCompleted',
-        {
-          isAllInOneMode,
-          shouldLoop,
-        },
-        'useBaseAudioPlayer.timerEffect',
-      );
       if (isAllInOneMode) {
-        logContextAction(
-          'timerAdvancesQueue',
-          undefined,
-          'useBaseAudioPlayer.timerEffect',
-        );
         goToNextFrequency();
       } else if (shouldLoop) {
-        logContextAction(
-          'timerLoopsCurrentTrack',
-          undefined,
-          'useBaseAudioPlayer.timerEffect',
-        );
         restart();
         if (soundRef.current) {
           soundRef.current.setCurrentTime(0);
@@ -750,11 +420,6 @@ export function useBaseAudioPlayer({
           }
         }
       } else {
-        logContextAction(
-          'timerCompletesSingleTrack',
-          undefined,
-          'useBaseAudioPlayer.timerEffect',
-        );
         goToNextFrequency();
       }
     }
@@ -778,12 +443,13 @@ export function useBaseAudioPlayer({
   useEffect(() => {
     const handleSleepTimerEnd = () => {
       if (soundRef.current) {
-        logContextAction(
-          'sleepTimerStoppingAudio',
-          undefined,
-          'useBaseAudioPlayer.sleepTimer',
-        );
-        stopCurrentSound('sleepTimer');
+        soundRef.current.stop(() => {
+          soundRef.current?.release();
+          soundRef.current = null;
+        });
+        isPlayingRef.current = false;
+        setIsPlaying(false);
+        stopPositionTracking();
         sleepTimerWasRunningRef.current = false;
       }
     };
@@ -799,63 +465,45 @@ export function useBaseAudioPlayer({
 
   // Sync timer and player (respeita pausa manual)
   useEffect(() => {
-    if (!isInitializedRef.current) {
-      return;
-    }
-
-    logContextAction(
-      'syncEffect',
-      {isRunning, isPlaying: isPlayingRef.current},
-      'useBaseAudioPlayer.timerSync',
-    );
+    if (!isInitializedRef.current) {return;}
 
     if (!isRunning && isPlayingRef.current) {
-      logContextAction(
-        'syncEffectPausing',
-        undefined,
-        'useBaseAudioPlayer.timerSync',
-      );
+      // timer parou -> pausamos
       pauseMusic();
-    } else if (
-      isRunning &&
-      !isPlayingRef.current &&
-      currentAudioUrl &&
-      !userPausedRef.current
-    ) {
-      logContextAction(
-        'syncEffectResuming',
-        undefined,
-        'useBaseAudioPlayer.timerSync',
-      );
+    } else if (isRunning && !isPlayingRef.current && currentAudioUrl && !userPausedRef.current) {
+      // timer rodando, som parado e usuário NÃO pausou manualmente -> play
       play();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRunning, currentAudioUrl]);
 
   useEffect(() => {
-    logContextAction(
-      'registeringPauseCallback',
-      undefined,
-      'useBaseAudioPlayer.audioController',
-    );
     const unregister = audioController.registerPause(() => {
       pauseHandlerRef.current();
     });
+    return unregister;
+  }, []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', status => {
+      if (status === 'background' || status === 'inactive') {
+        pauseHandlerRef.current();
+      }
+    });
     return () => {
-      logContextAction(
-        'unregisteringPauseCallback',
-        undefined,
-        'useBaseAudioPlayer.audioController',
-      );
-      unregister();
+      subscription.remove();
     };
   }, []);
 
   // Cleanup
   useEffect(() => {
     return () => {
-      clearInitialAutoPlayTimeout();
-      stopCurrentSound('cleanup');
+      if (soundRef.current) {
+        soundRef.current.stop(() => {
+          soundRef.current?.release();
+          soundRef.current = null;
+        });
+      }
       stopPositionTracking();
     };
   }, [stopPositionTracking]);

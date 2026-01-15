@@ -11,7 +11,7 @@ import {useAppDispatch, useAppSelector} from '../../../redux/store';
 import {setToken} from '../../../redux/slice/authSlice';
 import {setUser} from '../../../redux/slice/userSlice';
 import {googleKey} from '../../../constants/constants';
-import {fetchAllGuidedVoiceSettings} from '../../../service/tutors/fetchAllGuidedVoiceSettings';
+import {fetchAllGuidedVoiceSettings} from '../../../service/tutors/getAllTutors';
 import BackHeader from '../../../components/Features/Authentication/BackHeader';
 import AuthContainer from '../../../components/Features/Authentication/AuthContainer';
 import {fetchAllExercises} from '../../../service/exercise/getAllExercise';

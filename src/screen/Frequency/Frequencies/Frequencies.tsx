@@ -252,7 +252,11 @@ const Frequencies = () => {
             }}
           />
           {isRefreshing && (hasMoods || hasSavedFrequencies) ? (
-            <></>
+            <ActivityIndicator
+              style={{marginTop: 12}}
+              size="small"
+              color="#fff"
+            />
           ) : null}
 
           {selectedTab === 0 && (

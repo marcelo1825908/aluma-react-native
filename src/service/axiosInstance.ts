@@ -1,7 +1,6 @@
 import axios from 'axios';
 import { store } from '../redux/store';
 import { API_URL } from '../constants/constants';
-import { getNetworkStatus } from '../services/network/networkState';
 
 const axiosInstance = axios.create({
   baseURL: API_URL,
@@ -23,16 +22,6 @@ const buildCacheKey = (config: any) => {
 
 axiosInstance.interceptors.request.use(
   (config) => {
-    const {isConnected, isInternetReachable} = getNetworkStatus();
-    if (!isConnected || isInternetReachable === false) {
-      const offlineError = {
-        message: 'No internet connection',
-        code: 'OFFLINE',
-        config,
-      };
-      return Promise.reject(offlineError);
-    }
-
     const tokenObj = store.getState().auth.token;
     if (tokenObj?.token) {
       config.headers = config.headers || {};

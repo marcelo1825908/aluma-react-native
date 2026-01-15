@@ -1,5 +1,5 @@
 // src/features/mood/screens/Mood.tsx
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   FlatList,
   Image,
@@ -33,7 +33,6 @@ import {HeaderWithBack} from '../../../components/UI/HeaderWithBack';
 import BackgroundWrapper from '../../../components/UI/BackgroundWrapper';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import {audioController} from '../../../services/audio/AudioController'; // FIX: needed to pause current audio before all-in-one
-import {logAudioEvent} from '../../../services/audio/devAudioLogger';
 
 // ───────────────────────────────────────────────────────────────────────────────
 // DottedCircle (otimizado)
@@ -52,9 +51,6 @@ type DottedCircleProps = {
 };
 
 const CIRCLE_SIZE = Dimensions.get('window').width / 1.5;
-
-const isRemoteUrl = (value?: string | null) =>
-  typeof value === 'string' && /^https?:\/\//i.test(value);
 
 // separa gerador de pontos para poder memoizar
 function generateDots(
@@ -135,27 +131,6 @@ const Mood: React.FC = () => {
   const dispatch = useAppDispatch();
   const route = useRoute<RouteProp<MoodScreenParams, 'Mood'>>();
   const mood = route.params?.data;
-  useEffect(() => {
-    logAudioEvent({
-      action: 'moodScreenMounted',
-      route: routes.MOOD,
-      callsite: 'Mood.lifecycle',
-      payload: {
-        moodId: mood?._id,
-      },
-    });
-
-    return () => {
-      logAudioEvent({
-        action: 'moodScreenUnmounted',
-        route: routes.MOOD,
-        callsite: 'Mood.lifecycle',
-        payload: {
-          moodId: mood?._id,
-        },
-      });
-    };
-  }, [mood?._id]);
 
   const [countdownPickerVisible, setCountdownPickerVisible] = useState(false);
 
@@ -172,21 +147,12 @@ const Mood: React.FC = () => {
 
   const handlePlay = useCallback(
     (item: FREQUENCY) => {
-      logAudioEvent({
-        action: 'moodHandlePlay',
-        route: routes.MOOD,
-        callsite: 'Mood.handlePlay',
-        payload: {
-          moodId: mood?._id,
-          frequencyId: item._id,
-        },
-      });
       dispatch(clearFrequencyQueue());
       dispatch(resetCurrentIndex());
       dispatch(addToFrequencyQueue(item));
       reset(routes.HOME);
     },
-    [dispatch, mood?._id]
+    [dispatch]
   );
 
   const handleAllInOneListening = useCallback(
@@ -196,16 +162,6 @@ const Mood: React.FC = () => {
         return;
       }
       const durationPerFrequency = minutes * 60 + seconds;
-      logAudioEvent({
-        action: 'moodStartAllInOne',
-        route: routes.MOOD,
-        callsite: 'Mood.handleAllInOneListening',
-        payload: {
-          moodId: mood?._id,
-          frequencies: list.length,
-          durationPerFrequency,
-        },
-      });
       audioController.pauseAll(); // FIX: ensure any active player stops before starting all-in-one
       dispatch(clearFrequencyQueue()); // FIX: reset queue so all-in-one starts from a clean state
       dispatch(resetCurrentIndex()); // FIX: guarantee new session begins at the first frequency
@@ -217,13 +173,13 @@ const Mood: React.FC = () => {
       );
       reset(routes.HOME);
     },
-    [dispatch, mood?.frequencies, mood?._id]
+    [dispatch, mood?.frequencies]
   );
 
   // memoiza background de fallback do mood para não re-renderizar o item
   const moodBg = useMemo(() => mood?.background_image || null, [mood?.background_image]);
   const moodIconSource = useMemo(() => {
-    if (isRemoteUrl(mood?.icon_url)) {
+    if (mood?.icon_url) {
       return {uri: mood.icon_url};
     }
     return images.mood_placeholder;
@@ -314,6 +270,7 @@ const Mood: React.FC = () => {
         /> */}
         <Image
           source={moodIconSource}
+          defaultSource={images.mood_placeholder}
           style={styles.moodImage}
         />
 

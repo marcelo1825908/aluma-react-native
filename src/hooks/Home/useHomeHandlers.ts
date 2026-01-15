@@ -7,14 +7,15 @@ import {toggleNightAndLoad} from '../../redux/slice/nightModeSlice';
 import {useAppSelector} from '../../redux/store';
 import {convertToSeconds} from '../../utils/functions';
 import {startSleepBackgroundTimer} from '../SleepCountdown/backgroundTimerService.ts';
-import {purchasePlan, getCustomerInfoSafe, extractRcSubscriptionState} from '../../service/billing/revenuecat';
-import {setFromRC} from '../../redux/slice/subscriptionSlice';
-import {RC_ENABLED} from '../../utils/env';
+import { purchasePlan, getCustomerInfoSafe, isPremium } from '../../service/billing/revenuecat';
+import { setFromRC } from '../../redux/slice/subscriptionSlice';
+import { RC_ENABLED, RC_API_KEY_ANDROID, RC_API_KEY_IOS } from '../../utils/env';
 import showToast from '../../components/UI/CustomToast/CustomToast.tsx';
-import {setUser} from '../../redux/slice/userSlice';
-import {updateUser} from '../../service/auth/updateUser';
-import {logPaywall} from '../../utils/paywallLogger';
-import {getRevenueCatStatus} from '../../service/billing/revenuecat';
+import { setUser } from '../../redux/slice/userSlice';
+import { updateUser } from '../../service/auth/updateUser';
+import { ENTITLEMENT_ID } from '../../constants/billing';
+import {audioController} from '../../services/audio/AudioController';
+import { Platform } from 'react-native';
 
 const useHomeHandlers = ({
   setExercise,
@@ -28,9 +29,6 @@ const useHomeHandlers = ({
   stopQuadrant,
   selectedPlan,
   setSubscriptionDismissed,
-  setManualSubscriptionRequested,
-  setPaywallOpenSource,
-  paywallOpenSource,
 }: {
   setExercise: (val: any) => void;
   setFrequencyInfo: (val: any) => void;
@@ -43,107 +41,148 @@ const useHomeHandlers = ({
   stopQuadrant: () => void;
   selectedPlan: 'monthly' | 'yearly';
   setSubscriptionDismissed: (val: boolean) => void;
-  setManualSubscriptionRequested: (val: boolean) => void;
-  setPaywallOpenSource: (val: 'manual' | 'auto_trial' | null) => void;
-  paywallOpenSource: 'manual' | 'auto_trial' | null;
 }) => {
   const user = useAppSelector(state => state.user);
   const subscriptionIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const safeSetManualSubscriptionRequested =
-    typeof setManualSubscriptionRequested === 'function'
-      ? setManualSubscriptionRequested
-      : (val: boolean) => {
-          if (__DEV__) {
-            console.warn('[useHomeHandlers] setManualSubscriptionRequested missing', { val });
-          }
-        };
+  const isProcessingPurchaseRef = useRef(false);
 
   const handleSubscriptionContinue = async () => {
-    try {
-      if (!RC_ENABLED) {
-        showToast('Billing disabled (missing keys). Demo mode.', {type: 'warning'});
-        logPaywall('useHomeHandlers.handleSubscriptionContinue', 'rc_disabled_close_paywall', {
-          userId: user?._id ?? null,
-          rcStatus: getRevenueCatStatus(),
-        });
-        setIsSubscription(false);
-        return;
+    // Prevent multiple simultaneous purchase attempts
+    if (isProcessingPurchaseRef.current) {
+      console.log('[billing] Purchase already in progress, ignoring duplicate request');
+      return;
+    }
+
+    isProcessingPurchaseRef.current = true;
+  try {
+    // no RC: close and warn
+    if (!RC_ENABLED) {
+      showToast('Billing disabled (missing keys). Demo mode.', 'info');
+      setIsSubscription(false);
+      isProcessingPurchaseRef.current = false;
+      return;
+    }
+
+    // Check if RevenueCat is configured for current platform
+    const apiKey = Platform.OS === 'ios' ? RC_API_KEY_IOS : RC_API_KEY_ANDROID;
+    if (!apiKey || apiKey.trim().length === 0) {
+      console.error(`[billing] RevenueCat API key missing for ${Platform.OS}`);
+      console.error(`[billing] iOS key exists: ${!!RC_API_KEY_IOS}, Android key exists: ${!!RC_API_KEY_ANDROID}`);
+      showToast(`RevenueCat API key missing for ${Platform.OS}. Please add RC_API_KEY_ANDROID to your environment variables.`, 'error');
+      setIsSubscription(false);
+      isProcessingPurchaseRef.current = false;
+      return;
+    }
+
+    // Ensure plan: if the user previously had annual, force yearly; otherwise use the selectedPlan
+    const plan: 'monthly' | 'yearly' =
+      user?.subscription?.plan === 'annual' ? 'yearly' : selectedPlan;
+
+    showToast(`Processing ${plan} subscription...`, 'info');
+
+    // Purchase and get customerInfo directly from the purchase response
+    const { customerInfo } = await purchasePlan(plan);
+    
+    // Use customerInfo from purchase, or fetch if not available
+    let info = customerInfo;
+    if (!info) {
+      console.log('[billing] Purchase completed but no customerInfo, fetching...');
+      // Wait a moment for RevenueCat to sync
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      info = await getCustomerInfoSafe();
+    }
+
+    if (!info) {
+      showToast('Purchase completed but unable to verify. Please try restoring purchases.', 'info');
+      setIsSubscription(true);
+      isProcessingPurchaseRef.current = false;
+      return;
+    }
+
+    const premium = isPremium(info);
+    if (premium) {
+      const entitlement = info.entitlements.active[ENTITLEMENT_ID];
+      const normalizedPlan: 'monthly' | 'annual' =
+        plan === 'yearly' ? 'annual' : 'monthly';
+
+      let expiryISO = entitlement?.expirationDate ?? null;
+      if (!expiryISO) {
+        const computedExpiry = new Date();
+        if (normalizedPlan === 'annual') {
+          computedExpiry.setFullYear(computedExpiry.getFullYear() + 1);
+        } else {
+          computedExpiry.setMonth(computedExpiry.getMonth() + 1);
+        }
+        expiryISO = computedExpiry.toISOString();
       }
 
-      const plan: 'monthly' | 'yearly' =
-        user?.subscription?.plan === 'annual' ? 'yearly' : selectedPlan;
+      const rcExpiry = expiryISO ?? undefined;
+      dispatch(setFromRC({ isPremium: true, plan, expiry: rcExpiry }));
 
-      showToast(`Starting purchase (${plan})...`, {type: 'normal'});
-
-      await purchasePlan(plan);
-      const info = await getCustomerInfoSafe();
-
-      const rcState = extractRcSubscriptionState(info);
-      const premium = rcState.isPremium;
-      if (premium) {
-        const normalizedPlan: 'monthly' | 'annual' =
-          plan === 'yearly' ? 'annual' : 'monthly';
+      // Update user subscription if user is registered (optional)
+      if (user?._id) {
+        const updatedSubscription = {
+          plan: normalizedPlan,
+          expiry: expiryISO ?? user.subscription?.expiry ?? new Date().toISOString(),
+        };
 
         dispatch(
-          setFromRC({
-            isPremium: rcState.isPremium,
-            plan: rcState.plan,
-            expiry: rcState.expiry,
-          }),
+          setUser({
+            ...user,
+            subscription: updatedSubscription,
+          })
         );
 
-        if (user?._id) {
-          const updatedSubscription = {
-            plan: normalizedPlan,
-            expiry: rcState.expiry ?? user.subscription?.expiry ?? new Date().toISOString(),
-          };
-
-          dispatch(
-            setUser({
-              ...user,
-              subscription: updatedSubscription,
-            }),
-          );
-
-          try {
-            await updateUser(user._id, {subscription: updatedSubscription});
-          } catch (updateErr) {
-            console.warn('[billing] failed to persist subscription update', updateErr);
-          }
+        try {
+          await updateUser(user._id, { subscription: updatedSubscription });
+        } catch (updateErr) {
+          console.warn('[billing] failed to persist subscription update', updateErr);
         }
-
-        showToast('Subscription activated! 🎉', {type: 'success'});
-        setSubscriptionDismissed(false);
-        safeSetManualSubscriptionRequested(false);
-        logPaywall('useHomeHandlers.handleSubscriptionContinue', 'set_isSubscription_false_premium', {
-          userId: user?._id ?? null,
-          rcState,
-          rcStatus: getRevenueCatStatus(),
-        });
-        setIsSubscription(false);
-        setPaywallOpenSource(null);
       } else {
-        showToast('Purchase did not confirm premium. Try restoring.', {type: 'warning'});
-        logPaywall('useHomeHandlers.handleSubscriptionContinue', 'set_isSubscription_true_not_premium', {
-          userId: user?._id ?? null,
-          rcState,
-          rcStatus: getRevenueCatStatus(),
-        });
-        setIsSubscription(true);
-        safeSetManualSubscriptionRequested(false);
+        // User purchased without registration - show optional registration prompt
+        // Registration enables cross-device access but is not required
+        showToast('Subscription activated! 🎉 Register to access on all your devices.', 'success');
+        setSubscriptionDismissed(false);
+        setIsSubscription(false);
+        isProcessingPurchaseRef.current = false;
+        return; // Early return to show success message
       }
-    } catch (e: any) {
-      console.error('[billing] purchase error', e);
-      showToast(`Purchase error: ${e?.message ?? 'please try again'}`, {type: 'danger'});
-      logPaywall('useHomeHandlers.handleSubscriptionContinue', 'set_isSubscription_true_error', {
-        userId: user?._id ?? null,
-        error: e?.message ?? 'unknown',
-        rcStatus: getRevenueCatStatus(),
-      });
+
+      showToast('Subscription activated! 🎉', 'success');
+      setSubscriptionDismissed(false);
+      setIsSubscription(false);
+    } else {
+      showToast('Purchase did not confirm premium. Try restoring.', 'info');
       setIsSubscription(true);
-      safeSetManualSubscriptionRequested(false);
     }
-  };
+    isProcessingPurchaseRef.current = false;
+  } catch (e: any) {
+    isProcessingPurchaseRef.current = false;
+    const errorMessage = e?.message || e?.userInfo?.NSLocalizedDescription || 'please try again';
+
+    // Check if this is a user cancellation (case-insensitive, various forms)
+    const isCancellation =
+      errorMessage.toLowerCase().includes('cancel') ||
+      errorMessage.toLowerCase().includes('cancelled') ||
+      errorMessage.toLowerCase().includes('cancellation') ||
+      e?.code === 'PURCHASE_CANCELLED' ||
+      e?.userCancelled === true;
+
+    if (isCancellation) {
+      // User cancelled - this is expected behavior, just log as info
+      console.log('[billing] Purchase was cancelled by user');
+      // Don't show error toast or keep modal open for cancellations
+      setIsSubscription(false);
+    } else {
+      // Actual error - log and show to user
+      console.error('[billing] purchase error', e);
+      showToast(`Purchase error: ${errorMessage}`, 'error');
+      setIsSubscription(true);
+    }
+  } finally {
+    isProcessingPurchaseRef.current = false;
+  }
+};
 
   const onBackFromExercise = () => {
     resume();
@@ -173,6 +212,7 @@ const useHomeHandlers = ({
   const setNight = () => {
     dispatch(toggleNightAndLoad());
     stopQuadrant();
+    audioController.pauseAll();
   };
 
   const setMoodWheelItemIndex = (index: number) => {
@@ -190,42 +230,21 @@ const useHomeHandlers = ({
     });
   };
 
+  // Function to start subscription reminder interval
   const startSubscriptionReminder = () => {
+    // Clear existing interval if any
     if (subscriptionIntervalRef.current) {
       clearInterval(subscriptionIntervalRef.current);
     }
 
+    // Start new interval
     subscriptionIntervalRef.current = setInterval(() => {
-      const expiryISO = user?.subscription?.expiry;
-      const expiryDate = expiryISO ? new Date(expiryISO) : null;
-      const hasValidExpiry =
-        !!expiryDate && !Number.isNaN(expiryDate.getTime());
-      const now = new Date();
-      const trialActive =
-        (user?.subscription?.plan ?? 'free') === 'free' &&
-        hasValidExpiry &&
-        expiryDate! > now;
-
-      if (!trialActive) {
-        clearInterval(subscriptionIntervalRef.current as NodeJS.Timeout);
-        subscriptionIntervalRef.current = null;
-        return;
-      }
-
       setSubscriptionDismissed(false);
-      logPaywall('useHomeHandlers.startSubscriptionReminder', 'set_isSubscription_true', {
-        userId: user?._id ?? null,
-        plan: user?.subscription?.plan ?? 'free',
-        expiryISO: user?.subscription?.expiry ?? null,
-        rcStatus: getRevenueCatStatus(),
-      });
-      if (paywallOpenSource !== 'manual') {
-        setPaywallOpenSource('auto_trial');
-      }
       setIsSubscription(true);
-    }, 30 * 60 * 1000);
+    }, 30 * 60 * 1000); // 30 minutes
   };
 
+  // Function to stop subscription reminder interval
   const stopSubscriptionReminder = () => {
     if (subscriptionIntervalRef.current) {
       clearInterval(subscriptionIntervalRef.current);
@@ -233,16 +252,9 @@ const useHomeHandlers = ({
     }
   };
 
+  // Handle subscription close - restart timer
   const handleSubscriptionClose = () => {
-    logPaywall('useHomeHandlers.handleSubscriptionClose', 'set_isSubscription_false', {
-      userId: user?._id ?? null,
-      plan: user?.subscription?.plan ?? 'free',
-      expiryISO: user?.subscription?.expiry ?? null,
-      rcStatus: getRevenueCatStatus(),
-    });
     setIsSubscription(false);
-    setPaywallOpenSource(null);
-    safeSetManualSubscriptionRequested(false);
 
     const plan = user?.subscription?.plan;
     const expiryISO = user?.subscription?.expiry;

@@ -18,7 +18,7 @@ export function convertToSeconds(value: string): number {
 }
 
 export const CACHE_TTL_6H = 6 * 60 * 60 * 1000;
-// export const CACHE_TTL_6H = 15 * 60 * 1000; // 15 minutes for testing
+
 export const needsRefresh = (
   lastUpdated?: number,
   ttl: number = CACHE_TTL_6H,

@@ -6,7 +6,6 @@ import SignInEmail from './SignInEmail';
 import ForgotPassword from './ForgotPassword';
 import SignUpEmail from './SignUpEmail';
 import SignUpPurpose from './SignUpPurpose';
-import GuestPurpose from './GuestPurpose';
 
 export {
   SplashScreen,
@@ -17,5 +16,4 @@ export {
   ForgotPassword,
   SignUpEmail,
   SignUpPurpose,
-  GuestPurpose,
 };

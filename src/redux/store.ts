@@ -21,7 +21,6 @@ import volumeSlice from './slice/volumeSlice';
 import savedFrequenciesSlice from './slice/savedFrequenciesSlice';
 import subscriptionSlice from './slice/subscriptionSlice';
 import savedVideosSlice from './slice/savedVideosSlice';
-import globalFeaturesSlice from './slice/globalFeaturesSlice';
 
 const reducers = combineReducers({
   auth: authSlice,
@@ -37,7 +36,6 @@ const reducers = combineReducers({
   savedFrequencies: savedFrequenciesSlice,
   savedVideos: savedVideosSlice,
   subscription: subscriptionSlice,
-  globalFeatures: globalFeaturesSlice,
 });
 
 /** MMKV adapter para redux-persist */
@@ -88,17 +86,18 @@ const persistConfig = {
   whitelist: [
     'auth',
     'user',
-    // user preferences + entitlements
-    'nightMode',
-    'subscription',
-    // user-specific selections/state
-    'frequencyQueue',
-    'volume',
+    'mood',
+    'frequency',
+    'breathExercise',
     'savedFrequencies',
     'savedVideos',
-    'voiceGuide', // persists curated voice list so it survives cold restarts
+    'nightMode',
+    'subscription',
+    'frequencyQueue',
+    'voiceGuide',
+    'volume',
+    'tutor',
   ],
-  // catálogos (mood/frequency/guides/etc.) ficam fora do persist para reduzir reidratação
 };
 
 const persistedReducer = persistReducer(persistConfig, reducers);

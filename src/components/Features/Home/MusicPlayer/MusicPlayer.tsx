@@ -1,5 +1,5 @@
 // components/Features/Home/MusicPlayer/MusicPlayer.tsx
-import React from 'react';
+import React, {useEffect} from 'react';
 import {View, TouchableOpacity, Text} from 'react-native';
 import MusicWheel from '../../../UI/MusicWheel';
 import {SvgTimer} from '../../../../assets/svg';
@@ -8,20 +8,18 @@ import {styles} from './styles';
 import {BreathworkExercise} from '../../../../utils/types';
 import {FREQUENCY} from '../../../../redux/slice/moodSlice';
 import GuestVideoPromptModal from '../../../UI/GuestVideoPromptModal/GuestVideoPromptModal';
+import {audioController} from '../../../../services/audio/AudioController';
 
 type Props = {
   exercise?: BreathworkExercise;
   setIsTimerModalVisible: (value: boolean) => void;
   currentFrequency: FREQUENCY;
   onSelectSound: (index: number) => void;
+  playQuadrant: (url: string) => void;
+  isGuestUser: boolean;
+  onGuestCtaPress: () => void;
   onStartLastGuide: () => void;
   hasLastVoiceGuide: boolean;
-  muteVoiceGuide: boolean;
-  onBreathCycleComplete?: () => void;
-  selectedMoodWheelItemIndex: number;
-  isQuadrantLoading: boolean;
-  loadingQuadrantIndex: number | null;
-  isQuadrantPlaying: boolean;
 };
 
 const MusicPlayer: React.FC<Props> = ({
@@ -29,46 +27,53 @@ const MusicPlayer: React.FC<Props> = ({
   setIsTimerModalVisible,
   currentFrequency,
   onSelectSound,
+  playQuadrant,
+  isGuestUser,
+  onGuestCtaPress,
   onStartLastGuide,
   hasLastVoiceGuide,
-  muteVoiceGuide,
-  onBreathCycleComplete,
-  selectedMoodWheelItemIndex,
-  isQuadrantLoading,
-  loadingQuadrantIndex,
-  isQuadrantPlaying,
 }) => {
   const [promptVisible, setPromptVisible] = React.useState(false);
 
   const pauseWheel = promptVisible;
 
+  // Pause audio when prompt modal opens
+  useEffect(() => {
+    if (promptVisible) {
+      audioController.pauseAll();
+    }
+  }, [promptVisible]);
+
   const handlePrimaryAction = React.useCallback(() => {
     setPromptVisible(false);
+    if (isGuestUser) {
+      onGuestCtaPress();
+      return;
+    }
     onStartLastGuide();
-  }, [onStartLastGuide]);
+  }, [isGuestUser, onGuestCtaPress, onStartLastGuide]);
 
   return (
     <View>
       <MusicWheel
-        wheelOnLongPress={() => setPromptVisible(true)}  // abre GuidedVoice prompt
+        wheelOnLongPress={() => setPromptVisible(true)} // abre GuidedVoice prompt
         breathWorkData={exercise}
-        isModalVisible={pauseWheel}                  // pausa animações
+        isModalVisible={pauseWheel} // pausa animações
         currentFrequency={currentFrequency}
         onSelectSound={onSelectSound}
-        muteAudio={muteVoiceGuide}
-        selectedIndex={selectedMoodWheelItemIndex}
-        isQuadrantLoading={isQuadrantLoading}
-        loadingQuadrantIndex={loadingQuadrantIndex}
-        isQuadrantPlaying={isQuadrantPlaying}
-        onBreathCycleComplete={onBreathCycleComplete}
+        playQuadrant={playQuadrant}
       />
 
       {promptVisible && (
         <GuestVideoPromptModal
           visible={promptVisible}
           onClose={() => setPromptVisible(false)}
+          // isGuest={isGuestUser}
           isGuest={false}
-          onStartPress={handlePrimaryAction}
+          onSignUpPress={isGuestUser ? handlePrimaryAction : undefined}
+          onStartPress={
+            !isGuestUser && hasLastVoiceGuide ? handlePrimaryAction : undefined
+          }
         />
       )}
       <View style={styles.footerRow}>

@@ -10,8 +10,8 @@ import {useAppDispatch} from '../../../redux/store';
 import {setToken} from '../../../redux/slice/authSlice';
 import {setUser, UserState} from '../../../redux/slice/userSlice';
 import {setPurposeAPI} from '../../../service/auth/setPurpose';
-import {View} from 'react-native';
-import {fetchAllGuidedVoiceSettings} from '../../../service/tutors/fetchAllGuidedVoiceSettings';
+import {ScrollView} from 'react-native-gesture-handler';
+import {fetchAllGuidedVoiceSettings} from '../../../service/tutors/getAllTutors';
 import BackHeader from '../../../components/Features/Authentication/BackHeader';
 import AuthContainer from '../../../components/Features/Authentication/AuthContainer';
 
@@ -87,7 +87,7 @@ const SignUpPurpose: React.FC = () => {
 
   return (
     <Container>
-      <View style={styles.container}>
+      <ScrollView style={styles.container}>
         <BackHeader showBackBtn />
         <AuthContainer
           error={`${errorMessage}`}
@@ -104,7 +104,7 @@ const SignUpPurpose: React.FC = () => {
             }}
           />
         </AuthContainer>
-      </View>
+      </ScrollView>
     </Container>
   );
 };

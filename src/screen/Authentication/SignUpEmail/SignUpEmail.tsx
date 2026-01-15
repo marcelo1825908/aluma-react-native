@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useState} from 'react';
 import {View} from 'react-native';
 import {styles} from './styles';
 import {SvgLock, SvgMail, SvgProfile} from '../../../assets/svg';
@@ -12,8 +12,7 @@ import {setToken} from '../../../redux/slice/authSlice';
 import {setUser} from '../../../redux/slice/userSlice';
 import {RouteProp, useRoute} from '@react-navigation/native';
 import {getFcmToken} from '../../../utils/getFcmToken';
-import {syncFcmTokenWithBackend} from '../../../services/notifications/syncFcmToken';
-import {fetchAllGuidedVoiceSettings} from '../../../service/tutors/fetchAllGuidedVoiceSettings';
+import {fetchAllGuidedVoiceSettings} from '../../../service/tutors/getAllTutors';
 import BackHeader from '../../../components/Features/Authentication/BackHeader';
 import AuthContainer from '../../../components/Features/Authentication/AuthContainer';
 import {fetchAllExercises} from '../../../service/exercise/getAllExercise';
@@ -22,7 +21,6 @@ import {fetchNightMode} from '../../../service/nightMode/getNightMode';
 import {fetchFirstMoodWithFrequency} from '../../../service/mood/getFirstMood';
 import {convertGuestToEmail} from '../../../service/auth/convertGuest';
 import {setPurposeAPI} from '../../../service/auth/setPurpose';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 type SignUpEmailRouteParams = {
   SignUpEmail: {
@@ -44,11 +42,6 @@ const SignUpEmail: React.FC = () => {
   const currentUser = useAppSelector(state => state.user);
   const isGuestUser =
     currentUser?.provider === 'guest' || currentUser?.isAnonymous;
-  const insets = useSafeAreaInsets();
-  const keyboardVerticalOffset = useMemo(
-    () => (insets?.top ?? 0) + 48, // header height + status bar
-    [insets?.top],
-  );
 
   const handleSignUp = async () => {
     setErrorMessage('');
@@ -75,11 +68,6 @@ const SignUpEmail: React.FC = () => {
       return;
     }
 
-    // Derive first/last names (allow first name only)
-    const nameParts = name.trim().split(' ').filter(Boolean);
-    const firstName = nameParts[0] ?? '';
-    const lastName = nameParts.slice(1).join(' ') || ''; // empty string if not provided
-
     try {
       setLoading(true);
       const fcmToken = await getFcmToken();
@@ -88,6 +76,17 @@ const SignUpEmail: React.FC = () => {
       if (isGuestUser) {
         response = await convertGuestToEmail(email, password);
       } else {
+        // Split name into first and last name
+        // Handles: "John" → firstName="John", lastName="John"
+        //          "John Doe" → firstName="John", lastName="Doe"
+        //          "John Michael Doe" → firstName="John", lastName="Michael Doe"
+        const nameParts = name.trim().split(/\s+/);
+        const firstName = nameParts[0] || name.trim();
+        // If name has spaces, everything after first space is lastName
+        // If no spaces, lastName = firstName (same as name)
+        const lastName =
+          nameParts.length > 1 ? nameParts.slice(1).join(' ') : firstName;
+
         response = await register({
           email,
           purpose,
@@ -101,7 +100,6 @@ const SignUpEmail: React.FC = () => {
 
       const user = response?.user;
       const token = response?.tokens?.access;
-      await syncFcmTokenWithBackend(fcmToken);
 
       if (token) {
         dispatch(fetchAllExercises());
@@ -114,7 +112,10 @@ const SignUpEmail: React.FC = () => {
         try {
           await setPurposeAPI({email: user.email, purpose});
         } catch (purposeError) {
-          console.warn('Failed to set purpose for guest conversion', purposeError);
+          console.warn(
+            'Failed to set purpose for guest conversion',
+            purposeError,
+          );
         }
       }
 
@@ -134,9 +135,7 @@ const SignUpEmail: React.FC = () => {
   };
 
   return (
-    <KeyboardContainer
-      scrollEnabled
-      keyboardVerticalOffset={keyboardVerticalOffset}>
+    <KeyboardContainer>
       <View style={styles.container}>
         <BackHeader showBackBtn />
         <AuthContainer
@@ -150,7 +149,7 @@ const SignUpEmail: React.FC = () => {
             Icon={SvgProfile}
             value={name}
             onChangeText={setName}
-            placeholder="Name"
+            placeholder="First Name"
           />
           <CustomTextInput
             Icon={SvgMail}

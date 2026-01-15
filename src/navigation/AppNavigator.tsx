@@ -1,15 +1,12 @@
 import React, {useEffect} from 'react';
-import {View, StyleSheet} from 'react-native';
 import {createStackNavigator} from '@react-navigation/stack';
 import {
   NavigationContainer,
   ParamListBase,
   StackActions,
   createNavigationContainerRef,
-  DefaultTheme,
 } from '@react-navigation/native';
 import {CommonActions} from '@react-navigation/native';
-import LinearGradient from 'react-native-linear-gradient';
 import routes from '../constants/routes';
 
 // Authentication
@@ -22,7 +19,6 @@ import {
   ForgotPassword,
   SignUpEmail,
   SignUpPurpose,
-  GuestPurpose,
 } from '../screen/Authentication';
 
 // Core Home
@@ -55,7 +51,6 @@ import {
 import {useDispatch} from 'react-redux';
 import {useAppSelector} from '../redux/store';
 import {updatePlayingTime} from '../redux/slice/userSlice';
-import {useCatalogRefreshOnForeground} from '../hooks/useCatalogRefreshOnForeground';
 
 const authScreens = [
   {name: routes.CONNECT, component: Connect},
@@ -65,7 +60,6 @@ const authScreens = [
   {name: routes.SIGN_UP_EMAIL, component: SignUpEmail},
   {name: routes.SIGN_UP_PURPOSE, component: SignUpPurpose},
   {name: routes.FORGOT_PASSWORD, component: ForgotPassword},
-  {name: routes.GUEST_PURPOSE, component: GuestPurpose},
 ];
 
 const homeScreens = [{name: routes.HOME, component: Home}];
@@ -126,11 +120,6 @@ export function reset(
   params?: ParamListBase[keyof ParamListBase],
 ) {
   if (navigationRef.isReady()) {
-    const state = navigationRef.getRootState();
-    const stackSize = state?.routes?.length ?? 0;
-    console.log(
-      `[NAV][RESET] Resetting stack to route="${String(name)}" (prev size=${stackSize})`,
-    );
     navigationRef.dispatch(
       CommonActions.reset({
         index: 0,
@@ -149,18 +138,9 @@ export function replace(
   }
 }
 
-const navigatorTheme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    background: 'transparent',
-  },
-};
-
 function AppNavigator() {
   const dispatch = useDispatch();
   const user = useAppSelector(state => state.user);
-  useCatalogRefreshOnForeground();
 
   useEffect(() => {
     if (!user._id) {return;}
@@ -198,35 +178,19 @@ function AppNavigator() {
   }, []);
 
   return (
-    <View style={styles.navigatorRoot}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={['#1E2746', '#113D56', '#045466']}
-        style={StyleSheet.absoluteFillObject}
-      />
-      <NavigationContainer ref={navigationRef} theme={navigatorTheme}>
-        <Stack.Navigator
-          initialRouteName={routes.SPLASH_SCREEN}
-          screenOptions={{
-            headerShown: false,
-            contentStyle: {backgroundColor: 'transparent'},
-          }}>
-          <Stack.Screen name={routes.SPLASH_SCREEN} component={SplashScreen} />
-          {renderScreens(authScreens)}
-          {renderScreens(homeScreens)}
-          {renderScreens(playerScreens)}
-          {renderScreens(frequencyScreens)}
-          {renderScreens(settingsScreens)}
-        </Stack.Navigator>
-      </NavigationContainer>
-    </View>
+    <NavigationContainer ref={navigationRef}>
+      <Stack.Navigator
+        initialRouteName={routes.SPLASH_SCREEN}
+        screenOptions={{headerShown: false}}>
+        <Stack.Screen name={routes.SPLASH_SCREEN} component={SplashScreen} />
+        {renderScreens(authScreens)}
+        {renderScreens(homeScreens)}
+        {renderScreens(playerScreens)}
+        {renderScreens(frequencyScreens)}
+        {renderScreens(settingsScreens)}
+      </Stack.Navigator>
+    </NavigationContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  navigatorRoot: {
-    flex: 1,
-  },
-});
 
 export default AppNavigator;

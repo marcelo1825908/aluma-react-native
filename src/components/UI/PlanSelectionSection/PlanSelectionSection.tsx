@@ -49,14 +49,6 @@ const PlanSelectionSection = ({
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
 
-  const splitPrice = (price: string): [string, string | null] => {
-    const match = price.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
-    if (match) {
-      return [match[1].trim(), match[2].trim()];
-    }
-    return [price, null];
-  };
-
   const handlePrimaryCta = () => {
     if (disabled || loading) {
       return;
@@ -72,7 +64,6 @@ const PlanSelectionSection = ({
 
   const renderPlanCard = (plan: PlanCard) => {
     const isSelected = selectedPlan === plan.id;
-    const [mainPrice, secondaryPrice] = splitPrice(plan.price);
 
     return (
       <TouchableOpacity
@@ -98,26 +89,23 @@ const PlanSelectionSection = ({
         <Text
           style={[
             styles.planPrice,
-            secondaryPrice ? styles.planPriceWithSecondary : null,
             isSelected ? styles.selectedText : styles.unselectedText,
           ]}
         >
-          {mainPrice}
+          {plan.price}
         </Text>
-        {secondaryPrice ? (
-          <Text
-            style={[
-              styles.planPriceSecondary,
-              isSelected ? styles.selectedText : styles.unselectedText,
-            ]}
-          >
-            ({secondaryPrice})
-          </Text>
-        ) : null}
 
         <View style={styles.featuresContainer}>
           {plan.features.map((feature, index) => (
             <View key={index} style={styles.featureRow}>
+              <View
+                style={[
+                  styles.bullet,
+                  {
+                    backgroundColor: isSelected ? colors.BLACK_10 : colors.WHITE,
+                  },
+                ]}
+              />
               <Text
                 style={[
                   styles.featureText,
@@ -171,10 +159,7 @@ const PlanSelectionSection = ({
           <Text style={styles.subscribeButtonText}>{ctaLabel}</Text>
         )}
       </TouchableOpacity>
-      <Text style={styles.trialNote}>
-        Free for 7 days, then auto-renews monthly. Cancel anytime in your App Store settings.
-      </Text>
-      {/* Legal footer abaixo do Continue
+      {/* Legal footer abaixo do Continue */}
       <View style={{ marginTop: 8, paddingHorizontal: 12 }}>
         <Text style={{ textAlign: 'center', opacity: 0.8, lineHeight: 20,color: 'white' }}>
 
@@ -196,7 +181,7 @@ const PlanSelectionSection = ({
 
       </View>
 
-    
+      {/* Modais legais (WebView) */}
       <Modal
         visible={showPrivacy}
         animationType="slide"
@@ -225,10 +210,11 @@ const PlanSelectionSection = ({
               <Text style={{ fontWeight: '600' }}>{'‹ Back'}</Text>
             </Pressable>
           </View>
-
+          {/* Se preferir usar o EULA padrão da Apple, troque a URL abaixo por:
+             'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/' */}
           <WebView source={{ uri: `${webURL}terms` }} style={{ flex: 1 }} />
         </SafeAreaView>
-      </Modal> */}
+      </Modal>
     </View>
   );
 };

@@ -1,94 +1,40 @@
 import {useCallback, useRef, useEffect, useState} from 'react';
+import {AppState} from 'react-native';
 import Sound from 'react-native-sound';
 import {FREQUENCY} from '../../redux/slice/moodSlice';
 import {useGlobalMusicTimer} from './useGlobalMusicTimer';
 import {audioController} from '../../services/audio/AudioController';
-import {toEffectiveVolume} from '../../utils/volumeUtils';
-import {
-  createPlayerId,
-  logAudioEvent,
-  markPlaybackStart,
-  trackPlayerCreation,
-  trackPlayerDestruction,
-} from '../../services/audio/devAudioLogger';
-
-type QuadrantStatus = 'idle' | 'loading' | 'playing' | 'paused';
-
-export interface QuadrantPlayerCallbacks {
-  onQuadrantPlayStart?: (index: number, url: string) => void;
-  onQuadrantStop?: () => void;
-  onQuadrantError?: () => void;
-}
 
 export interface UseQuadrantAudioPlayerResult {
-  playQuadrant: (url: string, index?: number) => void;
+  playQuadrant: (url: string) => void;
   stopQuadrant: () => void;
   setVolume: (volume: number) => void; // per-track (relativo ao sistema)
   isQuadrantPlaying: boolean;
-  isQuadrantLoading: boolean;
-  loadingQuadrantIndex: number | null;
   currentQuadrantUrl: string | null;
 }
 
+/**
+ * Player de quadrantes:
+ * - Volume real é o do SISTEMA (dispositivo).
+ * - Mantemos "per-track" (0..1) só para balancear o quadrante relativo ao sistema (opcional).
+ */
 export function useQuadrantAudioPlayer(
   currentFrequency: FREQUENCY | undefined,
   nightMode: boolean,
   volumeFromPreferences: number = 1,
-  callbacks?: QuadrantPlayerCallbacks,
 ): UseQuadrantAudioPlayerResult {
   const {onPlayStart, onPlayStop} = useGlobalMusicTimer();
 
+  const lastQuadrantUrlRef = useRef<string | null>(null);
   const isQuadrantPlayingRef = useRef(false);
   const soundInstanceRef = useRef<Sound | null>(null);
-  const currentUrlRef = useRef<string | null>(null);
-  const statusRef = useRef<QuadrantStatus>('idle');
-  const loadingIndexRef = useRef<number | null>(null);
-  const pendingIndexRef = useRef<number | null>(null);
-  const playerInstanceIdRef = useRef<string | null>(null);
-  const playRequestIdRef = useRef(0);
-  const perTrackRef = useRef<number>(toEffectiveVolume(volumeFromPreferences));
-  const quadrantRouteName = 'Home';
+  const perTrackRef = useRef<number>(Math.max(0, Math.min(1, volumeFromPreferences)));
 
   const [isQuadrantPlaying, setIsQuadrantPlaying] = useState(false);
-  const [isQuadrantLoading, setIsQuadrantLoading] = useState(false);
-  const [loadingQuadrantIndex, setLoadingQuadrantIndex] = useState<number | null>(null);
-  const callbacksRef = useRef<QuadrantPlayerCallbacks | undefined>(callbacks);
+
+  // Atualiza per-track quando preferência muda (relativo ao sistema)
   useEffect(() => {
-    callbacksRef.current = callbacks;
-  }, [callbacks]);
-
-  const getQuadrantContext = () => ({
-    route: quadrantRouteName,
-    playerId: playerInstanceIdRef.current ?? undefined,
-    trackUrl: currentUrlRef.current ?? undefined,
-  });
-
-  const logQuadrantEvent = (
-    action: string,
-    payload?: Record<string, unknown>,
-    callsite?: string,
-  ) => {
-    const context = getQuadrantContext();
-    logAudioEvent({
-      action,
-      payload,
-      callsite,
-      route: context.route,
-      playerId: context.playerId,
-      trackUrl: context.trackUrl,
-    });
-  };
-
-  const releaseQuadrantPlayer = (details?: Record<string, unknown>) => {
-    const currentPlayerId = playerInstanceIdRef.current;
-    if (currentPlayerId) {
-      trackPlayerDestruction(currentPlayerId, quadrantRouteName, details);
-      playerInstanceIdRef.current = null;
-    }
-  };
-
-  useEffect(() => {
-    const v = toEffectiveVolume(volumeFromPreferences);
+    const v = Math.max(0, Math.min(1, volumeFromPreferences));
     perTrackRef.current = v;
     if (soundInstanceRef.current && isQuadrantPlayingRef.current) {
       try {
@@ -99,287 +45,121 @@ export function useQuadrantAudioPlayer(
     }
   }, [volumeFromPreferences]);
 
+  // Categoria (só 1 argumento para evitar TS error)
   useEffect(() => {
     try {
       Sound.setCategory('Playback');
     } catch (e) {
-      // ignore
+      // ignore category setup issues
     }
   }, []);
 
   const setVolume = useCallback((volume: number) => {
-    const v = toEffectiveVolume(volume);
+    const v = Math.max(0, Math.min(1, volume));
     perTrackRef.current = v;
     if (soundInstanceRef.current) {
       try {
         soundInstanceRef.current.setVolume(v);
       } catch (e) {
-        // ignore volume errors
+        // ignore per-track volume errors
       }
     }
   }, []);
 
-  const releasePlayerInstance = useCallback(
-    (reason: string) => {
-      if (soundInstanceRef.current) {
-        soundInstanceRef.current.stop(() => {
+  const playQuadrant = useCallback(async (url: string) => {
+    if (!url) {return;}
+
+    try {
+      if (lastQuadrantUrlRef.current === url) {
+        if (soundInstanceRef.current) {
+          soundInstanceRef.current.stop(() => {});
           soundInstanceRef.current?.release();
           soundInstanceRef.current = null;
-          releaseQuadrantPlayer({reason});
-        });
-      }
-      onPlayStop();
-      isQuadrantPlayingRef.current = false;
-      setIsQuadrantPlaying(false);
-      pendingIndexRef.current = null;
-      callbacksRef.current?.onQuadrantStop?.();
-    },
-    [onPlayStop],
-  );
-
-  const resetLoadingState = useCallback((keepUrl = false) => {
-    statusRef.current = 'idle';
-    setIsQuadrantLoading(false);
-    setLoadingQuadrantIndex(null);
-    loadingIndexRef.current = null;
-    pendingIndexRef.current = null;
-    if (!keepUrl) {
-      currentUrlRef.current = null;
-    }
-  }, []);
-
-  const pauseQuadrant = useCallback(
-    (reason: string) => {
-      const wasPlaying = isQuadrantPlayingRef.current;
-      logQuadrantEvent(
-        '[Quadrant] pauseQuadrant',
-        {
-          reason,
-          url: currentUrlRef.current,
-          wasPlaying,
-        },
-        'useQuadrantAudioPlayer.pauseQuadrant',
-      );
-      if (soundInstanceRef.current && wasPlaying) {
-        try {
-          soundInstanceRef.current.pause();
-        } catch (e) {
-          // ignore pause errors
         }
-      }
-      statusRef.current = 'paused';
-      isQuadrantPlayingRef.current = false;
-      setIsQuadrantPlaying(false);
-      setIsQuadrantLoading(false);
-      setLoadingQuadrantIndex(null);
-      loadingIndexRef.current = null;
-      pendingIndexRef.current = null;
-      onPlayStop();
-      callbacksRef.current?.onQuadrantStop?.();
-    },
-    [onPlayStop],
-  );
-
-  const playQuadrant = useCallback(
-    (url: string, index?: number) => {
-      if (!url) {return;}
-
-      logQuadrantEvent(
-        'quadrantPlayRequested',
-        {url},
-        'useQuadrantAudioPlayer.playQuadrant',
-      );
-
-      const isSameUrl = currentUrlRef.current === url;
-
-      if (isSameUrl) {
-        if (statusRef.current === 'playing') {
-          logQuadrantEvent(
-            'quadrantPausingSameUrl',
-            undefined,
-            'useQuadrantAudioPlayer.playQuadrant',
-          );
-          pauseQuadrant('toggle_same_url');
-          return;
-        }
-        if (statusRef.current === 'paused' && soundInstanceRef.current) {
-          logQuadrantEvent(
-            'quadrantResumingSameUrl',
-            undefined,
-            'useQuadrantAudioPlayer.playQuadrant',
-          );
-          statusRef.current = 'playing';
-          isQuadrantPlayingRef.current = true;
-          setIsQuadrantPlaying(true);
-          onPlayStart();
-          markPlaybackStart({
-            route: quadrantRouteName,
-            playerId: playerInstanceIdRef.current ?? undefined,
-            trackUrl: url,
-            callsite: 'useQuadrantAudioPlayer.playQuadrant.resume',
-          });
-          soundInstanceRef.current.play(success => {
-            if (!success) {
-              logQuadrantEvent(
-                'quadrantResumeFailed',
-                undefined,
-                'useQuadrantAudioPlayer.playQuadrant',
-              );
-              pauseQuadrant('resume_failed');
-            }
-          });
-          return;
-        }
-        if (statusRef.current === 'loading') {
-          logQuadrantEvent(
-            'quadrantPlayIgnoredWhileLoading',
-            undefined,
-            'useQuadrantAudioPlayer.playQuadrant',
-          );
-          return;
-        }
+        onPlayStop();
+        lastQuadrantUrlRef.current = null;
+        isQuadrantPlayingRef.current = false;
+        setIsQuadrantPlaying(false);
+        return;
       }
 
-      statusRef.current = 'loading';
-      setIsQuadrantLoading(true);
-      setLoadingQuadrantIndex(index ?? null);
-      loadingIndexRef.current = index ?? null;
-      pendingIndexRef.current = index ?? null;
-      currentUrlRef.current = url;
-
+      // Sempre parar o anterior antes do novo
       if (soundInstanceRef.current) {
-        logQuadrantEvent(
-          'quadrantStoppingPrevious',
-          undefined,
-          'useQuadrantAudioPlayer.playQuadrant',
-        );
-        releasePlayerInstance('newUrl');
+        soundInstanceRef.current.stop(() => {});
+        soundInstanceRef.current?.release();
+        soundInstanceRef.current = null;
+        isQuadrantPlayingRef.current = false;
+        onPlayStop();
+        setIsQuadrantPlaying(false);
       }
-
-      const requestId = ++playRequestIdRef.current;
 
       onPlayStart();
-      const attemptPlayerId = createPlayerId();
-      logQuadrantEvent(
-        'quadrantCreatingSound',
-        {playerId: attemptPlayerId},
-        'useQuadrantAudioPlayer.playQuadrant',
-      );
 
       const sound = new Sound(url, undefined, error => {
-        const isCurrentRequest =
-          playRequestIdRef.current === requestId &&
-          currentUrlRef.current === url;
-
-        if (!isCurrentRequest) {
-          logQuadrantEvent(
-            'quadrantDiscardingStaleLoad',
-            {requestId},
-            'useQuadrantAudioPlayer.playQuadrant',
-          );
-          sound.release();
-          return;
-        }
-
         if (error) {
-          logQuadrantEvent(
-            'quadrantSoundLoadError',
-            {
-              error: (error as Error)?.message ?? 'unknown',
-              playerId: attemptPlayerId,
-            },
-            'useQuadrantAudioPlayer.playQuadrant',
-          );
-          setIsQuadrantLoading(false);
-          resetLoadingState();
-          callbacksRef.current?.onQuadrantError?.();
-          releasePlayerInstance('loadError');
+          isQuadrantPlayingRef.current = false;
+          setIsQuadrantPlaying(false);
+          onPlayStop();
           return;
         }
 
+        // Volume relativo ao sistema (per-track). Sistema decide volume real.
         try { sound.setVolume(perTrackRef.current); } catch (e) { /* ignore */ }
         try { sound.setNumberOfLoops(-1); } catch (e) { /* ignore */ }
         try { sound.setCategory('Playback'); } catch (e) { /* ignore */ }
 
-        playerInstanceIdRef.current = attemptPlayerId;
-        trackPlayerCreation({
-          playerId: attemptPlayerId,
-          route: quadrantRouteName,
-          trackUrl: url,
-        });
-        logQuadrantEvent(
-          'quadrantSoundReady',
-          undefined,
-          'useQuadrantAudioPlayer.playQuadrant',
-        );
-
-        markPlaybackStart({
-          route: quadrantRouteName,
-          playerId: attemptPlayerId,
-          trackUrl: url,
-          callsite: 'useQuadrantAudioPlayer.playQuadrant',
-        });
-
-        soundInstanceRef.current = sound;
-        statusRef.current = 'playing';
-        setIsQuadrantLoading(false);
-
         sound.play(success => {
-          if (!success) {
-            logQuadrantEvent(
-              'quadrantPlayFailed',
-              undefined,
-              'useQuadrantAudioPlayer.playQuadrant',
-            );
-            resetLoadingState();
-            releasePlayerInstance('playbackFailed');
-            callbacksRef.current?.onQuadrantError?.();
+          if (success) {
+            isQuadrantPlayingRef.current = true;
+            setIsQuadrantPlaying(true);
+          } else {
+            isQuadrantPlayingRef.current = false;
+            setIsQuadrantPlaying(false);
+            onPlayStop();
+            sound.release();
           }
         });
-        isQuadrantPlayingRef.current = true;
-        setIsQuadrantPlaying(true);
-        callbacksRef.current?.onQuadrantPlayStart?.(
-          pendingIndexRef.current ?? index ?? 0,
-          url,
-        );
-        pendingIndexRef.current = null;
-        setTimeout(() => {
-          setLoadingQuadrantIndex(null);
-          loadingIndexRef.current = null;
-        }, 0);
       });
-    },
-    [onPlayStart, pauseQuadrant, releasePlayerInstance, resetLoadingState],
-  );
+
+      soundInstanceRef.current = sound;
+      lastQuadrantUrlRef.current = url;
+    } catch (error) {
+      isQuadrantPlayingRef.current = false;
+      setIsQuadrantPlaying(false);
+      onPlayStop();
+    }
+  }, [onPlayStart, onPlayStop]);
 
   const stopQuadrant = useCallback(() => {
     try {
-      logQuadrantEvent(
-        'stopQuadrantRequested',
-        undefined,
-        'useQuadrantAudioPlayer.stopQuadrant',
-      );
-      releasePlayerInstance('stopQuadrant');
-      resetLoadingState();
+      if (soundInstanceRef.current) {
+        soundInstanceRef.current.stop(() => {
+          soundInstanceRef.current?.release();
+          soundInstanceRef.current = null;
+        });
+      }
+      onPlayStop();
+      lastQuadrantUrlRef.current = null;
+      isQuadrantPlayingRef.current = false;
+      setIsQuadrantPlaying(false);
     } catch (error) {
-      logQuadrantEvent(
-        'stopQuadrantError',
-        {error: (error as Error)?.message ?? 'unknown'},
-        'useQuadrantAudioPlayer.stopQuadrant',
-      );
+      // ignore stop errors
     }
-  }, [releasePlayerInstance, resetLoadingState]);
+  }, [onPlayStop]);
 
+  // Stop quadrant when frequency changes
   useEffect(() => {
     if (!currentFrequency) {
       stopQuadrant();
     }
   }, [currentFrequency, stopQuadrant]);
 
+  // Stop quadrant when night mode changes
   useEffect(() => {
     stopQuadrant();
   }, [nightMode, stopQuadrant]);
 
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       stopQuadrant();
@@ -387,31 +167,28 @@ export function useQuadrantAudioPlayer(
   }, [stopQuadrant]);
 
   useEffect(() => {
-    logQuadrantEvent(
-      'registeringPauseCallback',
-      undefined,
-      'useQuadrantAudioPlayer.audioController',
-    );
     const unregister = audioController.registerPause(() => {
-      pauseQuadrant('blur_pauseAll');
+      stopQuadrant();
+    });
+    return unregister;
+  }, [stopQuadrant]);
+
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'background' || state === 'inactive') {
+        stopQuadrant();
+      }
     });
     return () => {
-      logQuadrantEvent(
-        'unregisteringPauseCallback',
-        undefined,
-        'useQuadrantAudioPlayer.audioController',
-      );
-      unregister();
+      listener.remove();
     };
-  }, [pauseQuadrant]);
+  }, [stopQuadrant]);
 
   return {
     playQuadrant,
     stopQuadrant,
     setVolume,
     isQuadrantPlaying,
-    isQuadrantLoading,
-    loadingQuadrantIndex,
-    currentQuadrantUrl: currentUrlRef.current,
+    currentQuadrantUrl: lastQuadrantUrlRef.current,
   };
 }

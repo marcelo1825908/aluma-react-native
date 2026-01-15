@@ -1,6 +1,6 @@
 import {Image, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect} from 'react';
 import {styles} from './styles';
 import LinearGradient from 'react-native-linear-gradient';
 import images from '../../../assets/images';
@@ -22,9 +22,6 @@ import {setMoods} from '../../../redux/slice/moodSlice';
 import {setFrequencies} from '../../../redux/slice/frequencySlice';
 import {getAllFrequencies} from '../../../service/frequency/getAllFrequencies';
 import {needsRefresh} from '../../../utils/functions';
-import {BRAND_GRADIENT, BRAND_LOGO_SIZE} from '../../../theme/branding';
-import {fetchTutorsOnce} from '../../../service/tutors/fetchTutorsOnce';
-import {fetchGlobalFeaturesOnce} from '../../../service/global/fetchGlobalFeaturesOnce';
 
 const SplashScreen = () => {
   const dispatch = useAppDispatch();
@@ -39,36 +36,6 @@ const SplashScreen = () => {
   const moodsLast = useAppSelector(s => s.mood.lastUpdated);
   const frequencyLast = useAppSelector(s => s.frequency.lastUpdated);
   const savedFreqLast = useAppSelector(s => s.savedFrequencies.lastUpdated);
-  const bootstrapStartedRef = useRef(false);
-  const didNavigateRef = useRef(false);
-  const tokenRef = useRef(token);
-  const userRef = useRef(user);
-  const exLastRef = useRef(exLast);
-  const vgLastRef = useRef(vgLast);
-  const nmLastRef = useRef(nmLast);
-  const moodsLastRef = useRef(moodsLast);
-  const frequencyLastRef = useRef(frequencyLast);
-  const savedFreqLastRef = useRef(savedFreqLast);
-
-  useEffect(() => {
-    tokenRef.current = token;
-    userRef.current = user;
-    exLastRef.current = exLast;
-    vgLastRef.current = vgLast;
-    nmLastRef.current = nmLast;
-    moodsLastRef.current = moodsLast;
-    frequencyLastRef.current = frequencyLast;
-    savedFreqLastRef.current = savedFreqLast;
-  }, [
-    token,
-    user,
-    exLast,
-    vgLast,
-    nmLast,
-    moodsLast,
-    frequencyLast,
-    savedFreqLast,
-  ]);
 
   // sync playing time diário
   useEffect(() => {
@@ -89,60 +56,38 @@ const SplashScreen = () => {
   }, []);
 
   useEffect(() => {
-    if (bootstrapStartedRef.current) {
-      console.log('[BOOT][SPLASH] bootstrap already started, skipping');
-      return;
-    }
-    bootstrapStartedRef.current = true;
     let isMounted = true;
-    const tokenSnapshot = tokenRef.current;
-    const targetRoute = tokenSnapshot ? routes.HOME : routes.CONNECT;
-    const startedAt = Date.now();
-    console.log(
-      `[BOOT][SPLASH] bootstrap start (token=${!!tokenSnapshot}) → target=${targetRoute}`,
-    );
+    const targetRoute = token ? routes.HOME : routes.CONNECT;
 
     const bootstrap = async () => {
       const tasks: Promise<any>[] = [];
-      fetchTutorsOnce(dispatch).catch(error => {
-        console.log('[BOOT][SPLASH] prefetch tutors failed', error);
-      });
-      fetchGlobalFeaturesOnce(dispatch).catch(error => {
-        console.log(
-          '[BOOT][SPLASH] prefetch global features failed',
-          error,
-        );
-      });
 
-      if (tokenSnapshot) {
+      if (token) {
         getFcmToken();
       }
 
-      if (tokenSnapshot && needsRefresh(exLastRef.current)) {
-        tasks.push(
-          dispatch(fetchAllExercises()).catch(error => {
-            console.log('[BOOT][SPLASH] fetchAllExercises failed', error);
-          }),
-        );
+      // Set a timeout to navigate if tasks take too long
+      const timer = setTimeout(() => {
+        if (isMounted) {
+          // Allow anonymous access - users can purchase without registration
+          // Registration is optional and only needed for cross-device access
+          reset(targetRoute);
+        }
+      }, 1200); // abre mais rápido
+
+      if (token && needsRefresh(exLast)) {
+        tasks.push(dispatch(fetchAllExercises()));
       }
 
-      if (tokenSnapshot && needsRefresh(vgLastRef.current)) {
-        tasks.push(
-          dispatch(fetchAllGuidedVoice()).catch(error => {
-            console.log('[BOOT][SPLASH] fetchAllGuidedVoice failed', error);
-          }),
-        );
+      if (token && needsRefresh(vgLast)) {
+        tasks.push(dispatch(fetchAllGuidedVoice()));
       }
 
-      if (tokenSnapshot && needsRefresh(nmLastRef.current)) {
-        tasks.push(
-          dispatch(fetchNightMode()).catch(error => {
-            console.log('[BOOT][SPLASH] fetchNightMode failed', error);
-          }),
-        );
+      if (token && needsRefresh(nmLast)) {
+        tasks.push(dispatch(fetchNightMode()));
       }
 
-      if (needsRefresh(moodsLastRef.current)) {
+      if (needsRefresh(moodsLast)) {
         tasks.push(
           (async () => {
             try {
@@ -155,7 +100,7 @@ const SplashScreen = () => {
         );
       }
 
-      if (needsRefresh(frequencyLastRef.current)) {
+      if (needsRefresh(frequencyLast)) {
         tasks.push(
           (async () => {
             try {
@@ -168,12 +113,11 @@ const SplashScreen = () => {
         );
       }
 
-      const currentUser = userRef.current;
-      if (tokenSnapshot && currentUser?._id && needsRefresh(savedFreqLastRef.current)) {
+      if (token && user?._id && needsRefresh(savedFreqLast)) {
         tasks.push(
           (async () => {
             try {
-              const data = await getSavedFrequencies(currentUser._id);
+              const data = await getSavedFrequencies(user._id);
               dispatch(setSavedFrequencies(data ?? []));
             } catch (error) {
               console.error('Failed to preload saved frequencies:', error);
@@ -182,42 +126,13 @@ const SplashScreen = () => {
         );
       }
 
-      const timeoutMs = 8000;
-      const tasksPromise = Promise.all(tasks);
-      const timeoutPromise = new Promise(resolve =>
-        setTimeout(() => resolve('timeout'), timeoutMs),
-      );
+      await Promise.all(tasks);
 
-      let timedOut = false;
-      const winner = await Promise.race([tasksPromise, timeoutPromise]);
-      if (winner === 'timeout') {
-        console.log(
-          `[BOOT][SPLASH] bootstrap timed out after ${timeoutMs}ms, continuing`,
-        );
-        timedOut = true;
-      }
-      if (!timedOut) {
-        try {
-          await tasksPromise;
-        } catch (err) {
-          console.log('[BOOT][SPLASH] Some bootstrap tasks failed', err);
-        }
-      } else {
-        tasksPromise.catch(err =>
-          console.log('[BOOT][SPLASH] Async bootstrap task failed', err),
-        );
-      }
+      // Clear the timer since we're navigating now
+      clearTimeout(timer);
 
       if (isMounted) {
-        console.log(
-          `[BOOT][SPLASH] bootstrap end (${Date.now() - startedAt}ms) → reset(${targetRoute})`,
-        );
-        if (didNavigateRef.current) {
-          console.log('[BOOT][SPLASH] reset skipped (already navigated)');
-        } else {
-          didNavigateRef.current = true;
-          reset(targetRoute);
-        }
+        reset(targetRoute);
       }
     };
 
@@ -226,19 +141,27 @@ const SplashScreen = () => {
     return () => {
       isMounted = false;
     };
-  }, [dispatch]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    token,
+    dispatch,
+    exLast,
+    vgLast,
+    nmLast,
+    moodsLast,
+    frequencyLast,
+    savedFreqLast,
+    user?._id,
+  ]);
 
   return (
     <LinearGradient
-      colors={BRAND_GRADIENT as string[]}
+      colors={['#1E2746', '#113D56', '#045466']}
       style={styles.container}>
       <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
         <View style={styles.content}>
           <View style={styles.logoContainer}>
-            <Image
-              source={images.Logo}
-              style={{...styles.logo, ...BRAND_LOGO_SIZE}}
-            />
+            <Image source={images.Logo} style={styles.logo} />
           </View>
           <View style={styles.headphoneContainer}>
             <SvgHeadphones

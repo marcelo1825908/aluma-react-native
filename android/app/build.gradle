@@ -1,7 +1,7 @@
 apply plugin: "com.android.application"
-apply plugin: 'com.google.gms.google-services'
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
+apply plugin: "com.google.gms.google-services"
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -83,13 +83,16 @@ android {
         applicationId "com.alumabreath.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
-        missingDimensionStrategy "store", "play"
-        ndk {
-            abiFilters "arm64-v8a"
-        }
+        versionCode 17
+        versionName "1.0.10"
     }
+    // Load keystore properties from file if it exists
+    def keystorePropertiesFile = rootProject.file("keystore.properties")
+    def keystoreProperties = new Properties()
+    if (keystorePropertiesFile.exists()) {
+        keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    }
+
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -97,15 +100,28 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            } else {
+                // Fallback to debug keystore if properties file doesn't exist
+                // This should be replaced with production keystore before release
+                storeFile file('debug.keystore')
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
@@ -115,11 +131,41 @@ android {
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
-    implementation("com.android.billingclient:billing-ktx:7.0.0")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation jscFlavor
+    }
+}
+
+// Fix generated ReactNativeApplicationEntryPoint.java to use correct package name
+// This runs after autolinking generates the file but before compilation
+afterEvaluate {
+    tasks.matching { it.name.startsWith('generate') && it.name.contains('Autolinking') }.all {
+        doLast {
+            def entryPointFile = file("${buildDir}/generated/autolinking/src/main/java/com/facebook/react/ReactNativeApplicationEntryPoint.java")
+            if (entryPointFile.exists()) {
+                def content = entryPointFile.text
+                content = content.replaceAll('com\\.cattest\\.BuildConfig', 'com.alumabreath.app.BuildConfig')
+                entryPointFile.text = content
+                println "Fixed ReactNativeApplicationEntryPoint.java package name"
+            }
+        }
+    }
+    
+    // Also fix it right before Java compilation as a backup
+    tasks.matching { it.name == 'compileDebugJavaWithJavac' || it.name == 'compileReleaseJavaWithJavac' }.all {
+        doFirst {
+            def entryPointFile = file("${buildDir}/generated/autolinking/src/main/java/com/facebook/react/ReactNativeApplicationEntryPoint.java")
+            if (entryPointFile.exists()) {
+                def content = entryPointFile.text
+                if (content.contains('com.cattest.BuildConfig')) {
+                    content = content.replaceAll('com\\.cattest\\.BuildConfig', 'com.alumabreath.app.BuildConfig')
+                    entryPointFile.text = content
+                    println "Fixed ReactNativeApplicationEntryPoint.java package name before compilation"
+                }
+            }
+        }
     }
 }

@@ -1,9 +1,10 @@
 import React from 'react';
 import {View, TouchableOpacity, Text, Alert} from 'react-native';
 import routes from '../../../constants/routes';
-import {goBack, navigate} from '../../../navigation/AppNavigator';
+import {goBack, navigate, reset} from '../../../navigation/AppNavigator';
 import Container from '../../../components/layout/Container';
-import {useAppSelector} from '../../../redux/store';
+import {useAppDispatch, useAppSelector} from '../../../redux/store';
+import {resetUser} from '../../../redux/slice/userSlice';
 import {deleteUser} from '../../../service/auth/deleteUser';
 import {GoogleSignin} from '@react-native-google-signin/google-signin';
 import {styles} from './styles';
@@ -11,9 +12,9 @@ import {googleSignOut} from '../../../service/auth/googleSignUp';
 import {googleKey} from '../../../constants/constants';
 import showToast from '../../../components/UI/CustomToast/CustomToast';
 import {HeaderWithBack} from '../../../components/UI/HeaderWithBack';
-import {performLogout} from '../../../utils/session/logout';
 
 const AccountInformation: React.FC = () => {
+  const dispatch = useAppDispatch();
   const user = useAppSelector(state => state.user);
 
   GoogleSignin.configure({
@@ -51,15 +52,12 @@ const AccountInformation: React.FC = () => {
           onPress: async () => {
             try {
               await deleteUser(user._id);
+              dispatch(resetUser());
               if (user.googleAccount) {
                 await googleSignOut();
               }
               showToast('Your account has been deleted successfully');
-              performLogout({
-                reason: 'manual',
-                message: 'Your account has been deleted successfully',
-                targetRoute: routes.CONNECT,
-              });
+              reset(routes.CONNECT);
             } catch (error: any) {
               console.error('Error deleting account:', error);
 

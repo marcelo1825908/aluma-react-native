@@ -7,5 +7,4 @@ export type RenderSubscriptionBottomSheetProps = {
   setSelectedPlan: (val: SubscriptionPlan) => void;
   handleSubscribe: () => void;
   isTrialActive?: boolean;
-  logContext?: Record<string, unknown>;
 };

@@ -91,13 +91,13 @@ export const styles = StyleSheet.create({
   footerText: {
     fontFamily: Fonts.FigtreeSemi,
     color: colors.WHITE,
-    fontSize: responsiveUtils.relativeFontSize(21),
+    fontSize: responsiveUtils.relativeFontSize(22),
     marginRight: 9,
   },
   footerEndText: {
     fontFamily: Fonts.FigtreeSemi,
     color: colors.WHITE,
-    fontSize: responsiveUtils.relativeFontSize(21),
+    fontSize: responsiveUtils.relativeFontSize(23),
     marginBottom: '5%',
   },
 });

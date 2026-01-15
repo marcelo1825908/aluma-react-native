@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   View,
   TouchableOpacity,
@@ -10,26 +10,19 @@ import {
 import {goBack} from '../../../navigation/AppNavigator';
 import Container from '../../../components/layout/Container';
 import {styles} from './styles';
+import {getAllTutors} from '../../../service/tutors/getAllTutors';
 import showToast from '../../../components/UI/CustomToast/CustomToast';
 import {useAppSelector} from '../../../redux/store';
 import {useDispatch} from 'react-redux';
-import {fetchTutorsOnce} from '../../../service/tutors/fetchTutorsOnce';
+import {setAllTutors, setSelectedTutor} from '../../../redux/slice/tutorSlice';
 import {TutorResponse} from '../../../utils/types';
 import {HeaderWithBack} from '../../../components/UI/HeaderWithBack';
 
 const VoiceGuides: React.FC = () => {
   const dispatch = useDispatch();
   const tutors = useAppSelector(state => state.tutor.allTutors);
-  const tutorsStatus = useAppSelector(state => state.tutor.status);
-  const tutorsError = useAppSelector(state => state.tutor.error);
-
-  const formatTutorName = (name?: string | null) => {
-    const normalized = (name ?? '').trim().toLowerCase();
-    if (normalized === 'voicefree') {
-      return 'No voice';
-    }
-    return name || '';
-  };
+  const selectedTutor = useAppSelector(state => state.tutor.selectedTutor);
+  const [loading, setLoading] = useState<boolean>(true);
 
   const determineTitle = (bio: string): string => {
     const bioLower = bio.toLowerCase();
@@ -44,21 +37,33 @@ const VoiceGuides: React.FC = () => {
     }
   };
 
-  const handleRetry = useCallback(() => {
-    fetchTutorsOnce(dispatch, {force: true}).catch(err => {
-      console.error('Error refreshing tutors:', err);
+  const fetchTutors = async () => {
+    try {
+      setLoading(true);
+      const response: TutorResponse[] = await getAllTutors();
+
+      console.log('response', response);
+
+      dispatch(setAllTutors(response));
+    } catch (err) {
+      console.error('Error fetching tutors:', err);
       showToast('Failed to load voice guides', 'error');
-    });
-  }, [dispatch]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSelectTutors = (tutor: TutorResponse) => {
+    dispatch(setSelectedTutor(tutor));
+  };
 
   useEffect(() => {
-    fetchTutorsOnce(dispatch).catch(err => {
-      console.error('Error fetching tutors:', err);
-    });
-  }, [dispatch]);
+    fetchTutors();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const renderContent = () => {
-    if (tutorsStatus === 'loading') {
+    if (loading) {
       return (
         <View style={styles.loaderContainer}>
           <ActivityIndicator size="large" color="#FFFFFF" />
@@ -66,20 +71,7 @@ const VoiceGuides: React.FC = () => {
       );
     }
 
-    if (tutorsStatus === 'error' && tutors.length === 0) {
-      return (
-        <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>
-            Falha ao carregar instrutores. Tente novamente.
-          </Text>
-          <TouchableOpacity onPress={handleRetry} style={styles.retryButton}>
-            <Text style={styles.retryText}>Tentar novamente</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
-    if (tutors.length === 0) {
+    if (tutors.length === 0 && !loading) {
       return (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyText}>No voice guides available</Text>
@@ -95,9 +87,12 @@ const VoiceGuides: React.FC = () => {
         {tutors.map(tutor => (
           <TouchableOpacity
             key={tutor._id}
+            onPress={() => handleSelectTutors(tutor)}
             style={[
               styles.guideCard,
-              styles.darkBackgroundCard,
+              tutor._id === selectedTutor?._id
+                ? styles.lightBackgroundCard
+                : styles.darkBackgroundCard,
             ]}>
             <View style={styles.guideInfoContainer}>
               <Image
@@ -107,17 +102,29 @@ const VoiceGuides: React.FC = () => {
 
               <View style={styles.guideTextContainer}>
                 <Text
-                  style={styles.guideNameLight}>
-                  {formatTutorName(tutor.name)}
+                  style={
+                    tutor._id === selectedTutor?._id
+                      ? styles.guideNameDark
+                      : styles.guideNameLight
+                  }>
+                  {tutor.name}
                 </Text>
                 <Text
-                  style={styles.guideTitleLight}>
+                  style={
+                    tutor._id === selectedTutor?._id
+                      ? styles.guideTitleDark
+                      : styles.guideTitleLight
+                  }>
                   {determineTitle(tutor.bio)}
                 </Text>
               </View>
             </View>
             <Text
-              style={styles.guideDescriptionLight}
+              style={
+                tutor._id === selectedTutor?._id
+                  ? styles.guideDescriptionDark
+                  : styles.guideDescriptionLight
+              }
               numberOfLines={6}
               ellipsizeMode="tail">
               {tutor.bio}

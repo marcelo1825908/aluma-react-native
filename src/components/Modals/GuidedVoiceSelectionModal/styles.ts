@@ -1,6 +1,5 @@
 import {StyleSheet} from 'react-native';
 import {heightToDP, widthToDP} from 'react-native-responsive-screens';
-import colors from '../../../assets/colors';
 
 export const styles = StyleSheet.create({
   // container interno do conteúdo (já dentro do BottomSheet com gradiente)
@@ -25,12 +24,8 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   tabChip: {
-    width: widthToDP('30%'),
-    minWidth: 110,
-    maxWidth: 150,
-    minHeight: 31,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    width: 127,
+    height: 31,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
@@ -52,10 +47,8 @@ export const styles = StyleSheet.create({
 
   // Lista de exercícios
   exerciseList: {
-    maxHeight: heightToDP('40%'),
-    width: '90%',
-    minWidth: 260,
-    maxWidth: 320,
+    maxHeight: heightToDP('30%'),
+    width: 294.78,
   },
   exerciseContent: {
     paddingVertical: 3,
@@ -87,11 +80,9 @@ export const styles = StyleSheet.create({
 
   // Botão Start
   startButton: {
-    marginTop: heightToDP('4%'),
+    marginTop: '15%',
     alignSelf: 'center',
-    width: '90%',
-    minWidth: 220,
-    maxWidth: 320,
+    width: 296,
     borderRadius: 33,
     backgroundColor: '#FFFFFF',
     paddingVertical: 12,
@@ -101,55 +92,5 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
     fontWeight: '500',
     fontSize: 16,
-  },
-  tabChipSkeleton: {
-    backgroundColor: 'rgba(255,255,255,0.18)',
-  },
-  skeletonList: {
-    width: '100%',
-    alignItems: 'center',
-    paddingVertical: heightToDP('3%'),
-    gap: 12,
-  },
-  exercisePillSkeleton: {
-    width: '90%',
-    height: 48,
-    borderRadius: 33,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-  },
-  skeletonState: {
-    width: '100%',
-  },
-  stateContainer: {
-    width: '100%',
-    alignItems: 'center',
-    paddingHorizontal: widthToDP('10%'),
-    paddingVertical: heightToDP('3%'),
-  },
-  stateTitle: {
-    color: colors.WHITE,
-    fontSize: 18,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  stateSubtitle: {
-    color: colors.WHITE,
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 12,
-    opacity: 0.8,
-  },
-  retryButton: {
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.WHITE,
-    paddingHorizontal: 28,
-    paddingVertical: 10,
-  },
-  retryButtonText: {
-    color: colors.WHITE,
-    fontWeight: '600',
-    fontSize: 14,
   },
 });

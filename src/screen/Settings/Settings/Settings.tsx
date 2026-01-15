@@ -1,22 +1,22 @@
 import React, {useEffect} from 'react';
 import {View, Text, FlatList} from 'react-native';
 import routes from '../../../constants/routes';
-import {goBack, navigate} from '../../../navigation/AppNavigator';
+import {goBack, navigate, reset} from '../../../navigation/AppNavigator';
 import Container from '../../../components/layout/Container';
 import {useAppDispatch, useAppSelector} from '../../../redux/store';
-import {updatePlayingTime} from '../../../redux/slice/userSlice';
+import {resetUser, updatePlayingTime} from '../../../redux/slice/userSlice';
 import {logout} from '../../../service/auth/logout';
 import {styles} from './styles';
 import {googleKey} from '../../../constants/constants';
 import {GoogleSignin} from '@react-native-google-signin/google-signin';
 import {googleSignOut} from '../../../service/auth/googleSignUp';
 import showToast from '../../../components/UI/CustomToast/CustomToast';
+import {resetToken} from '../../../redux/slice/authSlice';
 import {SettingsOptionItem} from '../../../components/UI/SettingsOptionItem';
 import {heightToDP} from 'react-native-responsive-screens';
 import {HeaderWithBack} from '../../../components/UI/HeaderWithBack';
+import {clearFrequencyQueue} from '../../../redux/slice/frequencyQueueSlice';
 import {setUserPlayingTime} from '../../../service/users/setUserPlayingTime';
-import {audioController} from '../../../services/audio/AudioController';
-import {performLogout} from '../../../utils/session/logout';
 
 const settingsOptions = [
   {
@@ -103,30 +103,27 @@ const Settings: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    // stop any active playback before clearing session state
-    audioController.pauseAll();
     try {
       await handleSetUserPlayingTime();
+
+      dispatch(resetUser());
+      showToast('Logging out...');
 
       if (token) {await logout(token);}
       if (user.googleAccount) {
         await googleSignOut();
       }
-      showToast('Logging out...');
-      performLogout({
-        reason: 'manual',
-        message: 'Logged out.',
-        targetRoute: routes.CONNECT,
-      });
+      dispatch(resetToken());
+      dispatch(clearFrequencyQueue());
+      reset(routes.CONNECT);
     } catch (error: any) {
       console.error('Logout error:', error);
-      performLogout({
-        reason: 'manual',
-        message:
-          error?.data?.message ||
+      reset(routes.CONNECT);
+      showToast(
+        error?.data?.message ||
           'An error occurred during logout. Please try again.',
-        targetRoute: routes.CONNECT,
-      });
+        'error',
+      );
     }
   };
 

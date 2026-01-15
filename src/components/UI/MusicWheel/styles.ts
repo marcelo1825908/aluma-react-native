@@ -6,8 +6,7 @@ import { isSmallAppleScreen } from '../../../utils/isSmallAppleScreen';
 
 const { width } = Dimensions.get('window');
 
-export const MUSIC_WHEEL_SIZE = width * (isSmallAppleScreen ? 0.9 : 0.95);
-const circleSize = MUSIC_WHEEL_SIZE;
+const circleSize = width * (isSmallAppleScreen ? 0.9 : 0.95);
 
 export const styles = StyleSheet.create({
   mainContainer: {},
@@ -59,7 +58,7 @@ export const styles = StyleSheet.create({
     textShadowRadius: 3,
   },
   selectedLabel: {
-    color: colors.WHITE_50,
+    color: '#4a9fff',
     fontWeight: '700',
   },
   highlightRing: {
@@ -127,7 +126,7 @@ export const styles = StyleSheet.create({
     textAlign: 'center',
   },
   selectedSegmentText: {
-    color: colors.WHITE_50,
+    color: '#00aaff',
     fontWeight: '900',
   },
   arrowButton: {
@@ -184,29 +183,5 @@ export const styles = StyleSheet.create({
   },
   absolute: {
     position: 'absolute',
-  },
-  highlightArcContainer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: circleSize,
-    height: circleSize,
-    borderRadius: circleSize / 2,
-    overflow: 'hidden',
-    pointerEvents: 'none',
-  },
-  highlightArcSvg: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-  },
-  loadingIndicator: {
-    position: 'absolute',
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.15)',
   },
 });

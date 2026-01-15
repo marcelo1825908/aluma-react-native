@@ -3,18 +3,15 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
 export type SubscriptionState = {
   isPremium: boolean;
-  plan: 'free' | 'monthly' | 'yearly';
-  expiry: string | null;
+  plan?: 'monthly' | 'yearly';
+  expiry?: string;
   loading: boolean;
-  error: string | null;
+  error?: string | null;
 };
 
 const initialState: SubscriptionState = {
   isPremium: false,
-  plan: 'free',
-  expiry: null,
   loading: false,
-  error: null,
 };
 
 export const subscriptionSlice = createSlice({
@@ -29,28 +26,11 @@ export const subscriptionSlice = createSlice({
     },
     setFromRC: (
       s,
-      a: PayloadAction<{ isPremium: boolean; plan: 'free' | 'monthly' | 'yearly'; expiry: string | null }>
+      a: PayloadAction<{ isPremium: boolean; plan?: 'monthly' | 'yearly'; expiry?: string }>
     ) => {
-      const prev = {
-        isPremium: s.isPremium,
-        plan: s.plan,
-        expiry: s.expiry,
-        loading: s.loading,
-        error: s.error,
-      };
       s.isPremium = a.payload.isPremium;
       s.plan = a.payload.plan;
       s.expiry = a.payload.expiry;
-      if (__DEV__) {
-        const next = {
-          isPremium: s.isPremium,
-          plan: s.plan,
-          expiry: s.expiry,
-          loading: s.loading,
-          error: s.error,
-        };
-        console.log('[subscriptionSlice] setFromRC', { prev, payload: a.payload, next });
-      }
     },
     resetSubscription: () => initialState,
   },

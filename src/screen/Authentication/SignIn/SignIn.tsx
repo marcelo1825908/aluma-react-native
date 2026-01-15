@@ -12,7 +12,7 @@ import {setUser} from '../../../redux/slice/userSlice';
 import showToast from '../../../components/UI/CustomToast/CustomToast';
 import {GoogleSignin} from '@react-native-google-signin/google-signin';
 import {googleKey} from '../../../constants/constants';
-import {fetchAllGuidedVoiceSettings} from '../../../service/tutors/fetchAllGuidedVoiceSettings';
+import {fetchAllGuidedVoiceSettings} from '../../../service/tutors/getAllTutors';
 import BackHeader from '../../../components/Features/Authentication/BackHeader';
 import AuthContainer from '../../../components/Features/Authentication/AuthContainer';
 import {appleAuth} from '@invertase/react-native-apple-authentication';

@@ -1,4 +1,4 @@
-import React, {useMemo, useState} from 'react';
+import React, {useState} from 'react';
 import {View} from 'react-native';
 import {styles} from './styles';
 import {SvgLock, SvgMail} from '../../../assets/svg';
@@ -12,15 +12,13 @@ import {setToken} from '../../../redux/slice/authSlice';
 import {setUser} from '../../../redux/slice/userSlice';
 import showToast from '../../../components/UI/CustomToast/CustomToast';
 import {getFcmToken} from '../../../utils/getFcmToken';
-import {syncFcmTokenWithBackend} from '../../../services/notifications/syncFcmToken';
-import {fetchAllGuidedVoiceSettings} from '../../../service/tutors/fetchAllGuidedVoiceSettings';
+import {fetchAllGuidedVoiceSettings} from '../../../service/tutors/getAllTutors';
 import BackHeader from '../../../components/Features/Authentication/BackHeader';
 import AuthContainer from '../../../components/Features/Authentication/AuthContainer';
 import {fetchAllExercises} from '../../../service/exercise/getAllExercise';
 import {fetchAllGuidedVoice} from '../../../service/guide/gettAllGuideVoice';
 import {fetchNightMode} from '../../../service/nightMode/getNightMode';
 import {fetchFirstMoodWithFrequency} from '../../../service/mood/getFirstMood';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 const SignInEmail: React.FC = () => {
   const [email, setEmail] = useState<string>('');
@@ -29,11 +27,6 @@ const SignInEmail: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(false);
 
   const dispatch = useAppDispatch();
-  const insets = useSafeAreaInsets();
-  const keyboardVerticalOffset = useMemo(
-    () => (insets?.top ?? 0) + 48, // header height + status bar
-    [insets?.top],
-  );
 
   const navigateForgotPassword = () => {
     navigate(routes.FORGOT_PASSWORD);
@@ -69,7 +62,6 @@ const SignInEmail: React.FC = () => {
       }
 
       const response = await login({email, password, fcmToken});
-      await syncFcmTokenWithBackend(fcmToken);
       const user = response?.user;
       const token = response?.tokens?.access;
       if (!token) {
@@ -98,9 +90,7 @@ const SignInEmail: React.FC = () => {
   };
 
   return (
-    <KeyboardContainer
-      scrollEnabled
-      keyboardVerticalOffset={keyboardVerticalOffset}>
+    <KeyboardContainer>
       <View style={styles.container}>
         <BackHeader showBackBtn />
         <AuthContainer

@@ -16,9 +16,7 @@ export const styles = StyleSheet.create({
   },
 
   list: {
-    width: widthToDP('88%'),
-    minWidth: 260,
-    maxWidth: 320,
+    width: 294,
     gap: 12,
 
   },
@@ -52,7 +50,7 @@ export const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 33,
     paddingVertical: 14,
-    marginTop: widthToDP('4%'),
+    marginTop: '13%',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -60,12 +58,5 @@ export const styles = StyleSheet.create({
     color: '#0F2B3A',
     fontWeight: '500',
     fontSize: 16,
-  },
-  elapsedText: {
-    color: '#FFFFFF',
-    opacity: 0.8,
-    marginTop: widthToDP('6%'),
-    marginBottom: widthToDP('2%'),
-    fontSize: 14,
   },
 });

@@ -25,7 +25,6 @@ export const styles = StyleSheet.create({
     width: widthToDP('56.05%'),
     textAlign: 'center',
     color: colors.WHITE,
-    marginTop: heightToDP('10%'),
   },
   moodImage: {
     height: heightToDP('14.48%'),
@@ -36,40 +35,25 @@ export const styles = StyleSheet.create({
   },
   frequencyInfoDescription: {
     fontFamily: Fonts.FigtreeLight,
-    fontSize: responsiveUtils.relativeFontSize(19),
-    lineHeight: responsiveUtils.relativeFontSize(19),
+    fontSize: responsiveUtils.relativeFontSize(23),
+    lineHeight: responsiveUtils.relativeFontSize(23),
     textAlign: 'center',
     color: colors.WHITE,
     width: widthToDP('80.84%'),
   },
   actionButtonContainer: {
-    width: widthToDP('50%'),
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: heightToDP('4.29%'),
-    gap: heightToDP('2.361%'),
-  },
-  secondaryActionRow: {
     flexDirection: 'row',
     justifyContent: 'space-evenly',
-    width: '100%',
-    gap: heightToDP('2%'),
+    marginTop: heightToDP('4.04%'),
+    gap: heightToDP('2.361%'),
   },
   actionButton: {
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: colors.WHITE_50,
     borderRadius: 100,
-    flex: 1,
+    width: widthToDP('23.26%'),
     height: heightToDP('4.29%'),
-  },
-  primaryActionButton: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.WHITE_50,
-    borderRadius: 100,
-    width: '100%',
-    height: heightToDP('4.5%'),
   },
   actionButtonDisabled: {
     opacity: 0.6,
@@ -80,7 +64,7 @@ export const styles = StyleSheet.create({
     color: colors.WHITE,
   },
   scrollContainer: {
-    maxHeight: heightToDP('15%'),
+    height: heightToDP('22%'),
     width: widthToDP('90%'),
   },
   scrollContent: {

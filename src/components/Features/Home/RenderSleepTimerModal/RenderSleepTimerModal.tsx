@@ -4,20 +4,15 @@ import {RenderSleepTimerModalProps} from './types';
 const RenderSleepTimerModal = ({
   isTimerModalVisible,
   setIsTimerModalVisible,
-  timerController,
-  title,
+  handleTimerSelection,
+  sleepTimer,
 }: RenderSleepTimerModalProps) => (
   <SleepTimerModal
     isModalVisible={isTimerModalVisible}
-    title={title}
+    title="Sleep Timer"
     setIsModalVisible={setIsTimerModalVisible}
-    options={timerController.options}
-    selectedValue={timerController.selectedValue}
-    onSelectValue={timerController.onSelectValue}
-    isTimerActive={timerController.isTimerActive}
-    remainingText={timerController.remainingText}
-    primaryButtonLabel={timerController.primaryButtonLabel}
-    onPrimaryAction={timerController.onPrimaryAction}
+    handleSelection={handleTimerSelection}
+    sleepTimes={sleepTimer}
   />
 );
 

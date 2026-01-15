@@ -3,6 +3,7 @@ import {useAppSelector} from '../../redux/store';
 import {BreathworkExercise, SubscriptionPlan} from '../../utils/types';
 import {FREQUENCY} from '../../redux/slice/moodSlice';
 import useToggle from '../General/useToggle';
+import {getAllGlobalData} from '../../service/global/getGlobalData';
 import {userSessions} from '../../service/users/getUserSessions';
 import {setUser} from '../../redux/slice/userSlice';
 import {clearSavedVideos, setSavedVideos} from '../../redux/slice/savedVideosSlice';
@@ -14,10 +15,30 @@ import {setMoods} from '../../redux/slice/moodSlice';
 import {setFrequencies} from '../../redux/slice/frequencySlice';
 import {getMoodsAll} from '../../service/mood/getMoodsAlll';
 import {getAllFrequencies} from '../../service/frequency/getAllFrequencies';
-import {fetchGlobalFeaturesOnce} from '../../service/global/fetchGlobalFeaturesOnce';
-import {requireOnline} from '../../services/network/networkState';
-import {logPaywall} from '../../utils/paywallLogger';
-import {getRevenueCatStatus} from '../../service/billing/revenuecat';
+
+export interface WeeklyTipVideo {
+  _id?: string;
+  title?: string;
+  subtitle?: string;
+  url?: string;
+  cover_url?: string;
+  thumbnail?: string;
+}
+
+export interface GlobalFeatures {
+  weekly_tip: string;
+  ujjayi_breathe: string;
+  bottom_left_corner_quote: string;
+  weekly_tip_videos?: WeeklyTipVideo[];
+}
+
+const GLOBAL_FEATURES_TTL = 10 * 60 * 1000;
+let cachedGlobalFeatures:
+  | {
+      data: GlobalFeatures;
+      timestamp: number;
+    }
+  | null = null;
 
 // Inline useHomeState hook
 export const useHomeState = () => {
@@ -42,11 +63,7 @@ export const useHomeState = () => {
   const frequencyLastUpdated = useAppSelector(
     state => state.frequency.lastUpdated,
   );
-
-  const globalFeaturesState = useAppSelector(state => state.globalFeatures);
-  const globalFeatures = globalFeaturesState.data ?? undefined;
-  const globalFeaturesStatus = globalFeaturesState.status;
-  const globalFeaturesError = globalFeaturesState.error;
+  const token = useAppSelector(state => state.auth.token?.token);
 
   const [exercise, setExercise] = useState<BreathworkExercise>();
   const [frequencyInfo, setFrequencyInfo] = useState<FREQUENCY>();
@@ -57,39 +74,59 @@ export const useHomeState = () => {
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [isVoiceSettingVisible, toggleVoiceSettings, setIsVoiceSettingVisible] =
     useToggle(false);
-  const [isSubscription, setIsSubscription] = useState<boolean>(() => {
-    const plan = user?.subscription?.plan ?? 'free';
-    const expiryISO = user?.subscription?.expiry;
-    const expiryDate = expiryISO ? new Date(expiryISO) : null;
-    const hasValidExpiry =
-      !!expiryDate && !Number.isNaN(expiryDate.getTime());
-    const now = new Date();
-    const isFreeWithActiveTrial =
-      plan === 'free' && hasValidExpiry && expiryDate! > now;
-    const hasExpired =
-      plan === 'free' && hasValidExpiry && expiryDate! <= now;
-
-    if (isFreeWithActiveTrial) {
-      return false;
-    }
-
-    if (hasExpired) {
-      return false;
-    }
-
-    return true;
-  });
+  const [isSubscription, setIsSubscription] = useState<boolean>(true);
   const [subscriptionDismissed, setSubscriptionDismissed] =
-    useState<boolean>(false);
-  const [paywallOpenSource, setPaywallOpenSource] = useState<
-    'manual' | 'auto_trial' | null
-  >(null);
-  const [manualSubscriptionRequested, setManualSubscriptionRequested] =
     useState<boolean>(false);
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan>('monthly');
   const [isBottomModalVisible, setIsBottomModalVisible] = useState(false);
 
   const currentFrequency: FREQUENCY = queue[currentIndex];
+
+  const [globalFeatures, setGlobalFeatures] = useState<GlobalFeatures>();
+
+  const getGlobalFeatures = async () => {
+    const now = Date.now();
+    if (
+      cachedGlobalFeatures &&
+      now - cachedGlobalFeatures.timestamp < GLOBAL_FEATURES_TTL
+    ) {
+      if (!globalFeatures) {
+        setGlobalFeatures(cachedGlobalFeatures.data);
+      }
+      return;
+    }
+
+    try {
+      const response = await getAllGlobalData();
+      const data = (response?.data ?? response) as GlobalFeatures | undefined;
+      if (!data) {
+        return;
+      }
+
+      cachedGlobalFeatures = {data, timestamp: now};
+      setGlobalFeatures(prev => {
+        if (!prev) {
+          return data;
+        }
+
+        const videosSame =
+          JSON.stringify(prev.weekly_tip_videos ?? []) ===
+          JSON.stringify(data.weekly_tip_videos ?? []);
+
+        if (
+          prev.weekly_tip === data.weekly_tip &&
+          prev.ujjayi_breathe === data.ujjayi_breathe &&
+          prev.bottom_left_corner_quote === data.bottom_left_corner_quote &&
+          videosSame
+        ) {
+          return prev;
+        }
+        return data;
+      });
+    } catch (error) {
+      console.log(error);
+    }
+  };
 
   const fetchUserSessions = async () => {
     try {
@@ -116,26 +153,8 @@ export const useHomeState = () => {
   };
 
   useEffect(() => {
-    if (
-      requireOnline({
-        actionName: 'global features',
-        showMessage: false,
-      })
-    ) {
-      fetchGlobalFeaturesOnce(dispatch).catch(error => {
-        console.log('[useHomeState] fetchGlobalFeaturesOnce failed', error);
-      });
-    }
-
-    if (
-      requireOnline({
-        actionName: 'user sessions',
-        showMessage: false,
-      })
-    ) {
-      fetchUserSessions();
-    }
-
+    getGlobalFeatures();
+    fetchUserSessions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -149,15 +168,6 @@ export const useHomeState = () => {
       }
 
       if (savedVideos.length > 0 && !needsRefresh(savedVideosLastUpdated)) {
-        return;
-      }
-
-      if (
-        !requireOnline({
-          actionName: 'saved videos',
-          showMessage: false,
-        })
-      ) {
         return;
       }
 
@@ -205,94 +215,55 @@ export const useHomeState = () => {
     ) {
       return;
     }
-      const task = InteractionManager.runAfterInteractions(() => {
-        if (
-          needsRefresh(moodsLastUpdated) &&
-          requireOnline({
-            actionName: 'moods fetch',
-            showMessage: false,
-          })
-        ) {
-          getMoodsAll()
-            .then(response => dispatch(setMoods(response?.data ?? [])))
-            .catch(err => console.error('Background moods refresh failed:', err));
-        }
-        if (
-          needsRefresh(frequencyLastUpdated) &&
-          requireOnline({
-            actionName: 'frequencies fetch',
-            showMessage: false,
-          })
-        ) {
-          getAllFrequencies()
-            .then(response => dispatch(setFrequencies(response?.data ?? [])))
-            .catch(err =>
-              console.error('Background frequencies refresh failed:', err),
-            );
-        }
-      });
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (needsRefresh(moodsLastUpdated) && token) {
+        getMoodsAll()
+          .then(response => dispatch(setMoods(response?.data ?? [])))
+          .catch(err => console.error('Background moods refresh failed:', err));
+      }
+      if (needsRefresh(frequencyLastUpdated) && token) {
+        getAllFrequencies()
+          .then(response => dispatch(setFrequencies(response?.data ?? [])))
+          .catch(err =>
+            console.error('Background frequencies refresh failed:', err),
+          );
+      }
+    });
 
     return () => {
       task.cancel?.();
     };
-  }, [dispatch, moodsLastUpdated, frequencyLastUpdated]);
+  }, [dispatch, moodsLastUpdated, frequencyLastUpdated, token]);
 
   useEffect(() => {
+    // Only require token (guest users have tokens too) - registration is optional
+    // App Store Guideline 5.1.1: Users can purchase without registration
+    if (!token) {
+      if (isSubscription) {
+        setIsSubscription(false);
+      }
+      return;
+    }
+
+    // Check subscription status from RevenueCat (works for both guest and registered users)
+    // For guest users, subscription info comes from RevenueCat, not user object
     const planFromBackend = user?.subscription?.plan ?? 'free';
     const expiryISO = user?.subscription?.expiry;
     const expiryDate = expiryISO ? new Date(expiryISO) : null;
     const now = new Date();
     const hasValidExpiry =
       !!expiryDate && !Number.isNaN(expiryDate.getTime());
+    const hasExpired = hasValidExpiry ? expiryDate! <= now : false;
     const isFreeWithActiveTrial =
       planFromBackend === 'free' && hasValidExpiry && expiryDate! > now;
 
+    // Show modal if user doesn't have premium (works for both guest and registered users)
     const shouldShowModal =
-      !rcIsPremium && planFromBackend === 'free' && isFreeWithActiveTrial;
-
-    logPaywall('useHomeState.subscriptionEffect', 'evaluate', {
-      user: {
-        userId: user?._id ?? null,
-        provider: user?.provider ?? null,
-        isAnonymous: user?.isAnonymous ?? null,
-        authType: user?.authType ?? null,
-      },
-      backendSubscription: {
-        plan: planFromBackend,
-        expiryISO: expiryISO ?? null,
-        hasValidExpiry,
-        isFreeWithActiveTrial,
-      },
-      rcSubscription: {
-        isPremium: rcIsPremium,
-      },
-      rcMeta: {
-        status: getRevenueCatStatus(),
-        identity: {
-          appUserID: null,
-          originalAppUserId: null,
-          activeEntitlementKeys: [],
-          allEntitlementKeys: [],
-        },
-      },
-      ui: {
-        isSubscription,
-        subscriptionDismissed,
-        paywallOpenSource,
-      },
-      derived: {
-        shouldShowModal,
-      },
-    });
+      !rcIsPremium && (planFromBackend === 'free' || hasExpired);
 
     if (!shouldShowModal) {
-      if (isSubscription && paywallOpenSource === 'auto_trial') {
-        logPaywall('useHomeState.subscriptionEffect', 'auto_close_paywall', {
-          reason: 'shouldShowModal=false',
-          ui: {isSubscription, subscriptionDismissed, paywallOpenSource},
-        });
+      if (isSubscription) {
         setIsSubscription(false);
-        setPaywallOpenSource(null);
       }
       if (subscriptionDismissed) {
         setSubscriptionDismissed(false);
@@ -300,17 +271,12 @@ export const useHomeState = () => {
       return;
     }
 
-    if (subscriptionDismissed) {
+    if (subscriptionDismissed && isFreeWithActiveTrial) {
       return;
     }
 
     if (!isSubscription) {
-      logPaywall('useHomeState.subscriptionEffect', 'auto_open_paywall', {
-        reason: 'trial_active',
-        ui: {isSubscription, subscriptionDismissed, paywallOpenSource},
-      });
       setIsSubscription(true);
-      setPaywallOpenSource('auto_trial');
     }
   }, [
     isSubscription,
@@ -318,7 +284,7 @@ export const useHomeState = () => {
     subscriptionDismissed,
     user?.subscription?.plan,
     user?.subscription?.expiry,
-    paywallOpenSource,
+    token,
   ]);
 
   return {
@@ -347,17 +313,12 @@ export const useHomeState = () => {
     setIsSubscription,
     subscriptionDismissed,
     setSubscriptionDismissed,
-    paywallOpenSource,
-    setPaywallOpenSource,
-    manualSubscriptionRequested,
-    setManualSubscriptionRequested,
     selectedPlan,
     setSelectedPlan,
     isBottomModalVisible,
     setIsBottomModalVisible,
     globalFeatures,
-    globalFeaturesStatus,
-    globalFeaturesError,
+    setGlobalFeatures,
   };
 };
 

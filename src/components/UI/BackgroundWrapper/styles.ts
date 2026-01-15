@@ -6,11 +6,7 @@ export default StyleSheet.create({
     flex: 1,
     backgroundColor: colors.BACKGROUND_COLOR,
   },
-  backgroundImage: {
-    zIndex: 0,
-  },
-  content: {
+  overlay: {
     flex: 1,
-    zIndex: 1,
   },
 });
